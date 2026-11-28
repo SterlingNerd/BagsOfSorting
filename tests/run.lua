@@ -130,6 +130,7 @@ local ORDER = {
   'core/async.lua',
   'core/pool.lua',
   'core/db.lua',
+  'core/search.lua',
   'filters/registry.lua',
   'filters/fields.lua',
   'data/harvest.lua',
@@ -348,11 +349,12 @@ check('catch-all needs one row', catchall and catchall.rows, 1)
 local CELL = 38
 local MONEY = 17 -- constants.MONEY_BAR_SPACE: the band the money bar claims (issue #32)
 local TITLE = 40 -- constants.WINDOW_TITLE_HEIGHT: the band that clears the window portrait (issue #34)
+local SEARCH = 24 -- constants.SEARCH_HEIGHT: the search box at the top of the content area (issue #33)
 check('window is never narrower than its column budget', backpack.width, 5 * CELL + 16)
 check('Quests is sized to its one 2-item section and no money band',
-  quests.height, TITLE + (18 + CELL) + 6 + 8)
+  quests.height, TITLE + (18 + CELL) + 6 + 8 + SEARCH)
 check('Backpack is sized to its four sections and its free-slot cell',
-  backpack.height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY)
+  backpack.height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY + SEARCH)
 check('windows are sized independently', quests.height ~= backpack.height, true)
 
 -- Issue #36: the free-slot indicator. One slot at the end of the default backpack window carrying
@@ -368,9 +370,9 @@ check('the slot it points at travels with the count',
   backpack.emptySlot.bagID .. ':' .. backpack.emptySlot.slot, '0:12')
 check('the other backpack windows do not repeat the same number', quests.emptySlots, nil)
 check('the indicator gets its own cell after the last section',
-  backpack.emptyOffsetY, 4 * (18 + CELL + 6))
+  backpack.emptyOffsetY, 4 * (18 + CELL + 6) + SEARCH)
 check('Quests is not sized for a cell it does not draw',
-  quests.height, TITLE + (18 + CELL) + 6 + 8)
+  quests.height, TITLE + (18 + CELL) + 6 + 8 + SEARCH)
 
 -- Priority ladder, measured against the real item that motivated it: Winterhoof Cleansing Totem is
 -- type Armor *and* a quest item. Junk (10) also matches nothing here, Armor (20) does. The ladder is
@@ -439,9 +441,9 @@ check('food and drink (159)', placeOf(159), 'Consumables/Consumables')
 check('bandages (1251)', placeOf(1251), 'Consumables/Consumables')
 
 check('Consumables is sized to its one 3-item section and no money band',
-  consumables.height, TITLE + (18 + CELL) + 6 + 8)
+  consumables.height, TITLE + (18 + CELL) + 6 + 8 + SEARCH)
 check('Tradeskills is sized to its seven sections, their gaps, the herb-bag cell and the show-empty Fishing band',
-  tradeskills.height, TITLE + 7 * (18 + CELL) + 7 * 6 + CELL + 8 + (18 + 6))
+  tradeskills.height, TITLE + 7 * (18 + CELL) + 7 * 6 + CELL + 8 + (18 + 6) + SEARCH)
 check('neither new window repeats the free-slot count',
   tostring(consumables.emptySlots) .. '/' .. tostring(tradeskills.emptySlots), 'nil/nil')
 
@@ -476,7 +478,7 @@ check('no other backpack window carries it',
   .. '/' .. tostring(tradeskills.showMoney) .. '/' .. tostring(tools.showMoney),
   'nil/nil/nil/nil')
 check('the backpack window is the only one sized for the money band',
-  backpack.height - (4 * (18 + CELL) + 4 * 6 + CELL + 8 + TITLE), MONEY)
+  backpack.height - (4 * (18 + CELL) + 4 * 6 + CELL + 8 + TITLE), MONEY + SEARCH)
 
 -- FR-15: with duplication off, every harvested item is drawn exactly once **across every window**.
 local drawn, seen = 0, {}
@@ -499,6 +501,47 @@ end
 
 -- AC-97 shape: only the never-seen ID costs a tier-3 request.
 check('tier-3 requests issued', pipeline.Last().requestsIssued, 1)
+
+-- Issue #33 / FR-50: with a search query active, only items the client's matcher accepts are
+-- placed. Off the client `client.has('searchMatcher')` is false so everything matches; here we
+-- stub the matcher to prove the thinning branch runs.
+do
+  local search = addon.modules['Search']
+  local client = addon.modules['Client']
+  local origHas = client.has
+  client.has = function(key) return key == 'searchMatcher' end
+  _G.Enum = _G.Enum or {}
+  _G.Enum.ItemContextMatchResult = { None = 0, ExactMatch = 1, PartialMatch = 2 }
+  _G.ItemLocation = { CreateFromBagAndSlot = function() return {} end }
+  local matchNone = true
+  _G.ItemButtonUtil = { GetItemContextMatchResultForItem = function()
+    return matchNone and _G.Enum.ItemContextMatchResult.None or _G.Enum.ItemContextMatchResult.ExactMatch
+  end }
+
+  local function placedTotal()
+    local total, m = 0, pipeline.Model()
+    for _, window in ipairs(m) do
+      for _, section in ipairs(window.sections) do
+        total = total + #section.items
+      end
+    end
+    return total
+  end
+
+  search.Set('query')
+  pipeline.Refresh('search')
+  check('query with the matcher matching nothing draws no items', placedTotal(), 0)
+
+  matchNone = false
+  pipeline.Refresh('search')
+  check('query with the matcher matching everything draws every harvested item', placedTotal(), #harvest.Items())
+
+  search.Set('')
+  client.has = origHas
+  _G.ItemButtonUtil = nil
+  _G.ItemLocation = nil
+  pipeline.Refresh('smoke')
+end
 
 -- /bos find: which container index holds an item. 1001 sits in the backpack, 999999 nowhere.
 check('find locates an item across container indices', addon.modules['Diag'].Find(1001), 1)
@@ -686,7 +729,7 @@ local function testFullBags()
   check('the window carries no count', full.emptySlots, nil)
   check('the window carries no slot', full.emptySlot, nil)
   check('no cell, so the window is the size it was before the indicator existed',
-    full.height, TITLE + 4 * (18 + CELL) + 4 * 6 + 8 + MONEY)
+    full.height, TITLE + 4 * (18 + CELL) + 4 * 6 + 8 + MONEY + SEARCH)
   slotCounts = saved
   harvest.Invalidate()
   pipeline.Refresh('free-space')
@@ -935,7 +978,7 @@ local function testEmptyWindowCollapses()
   check('re-enabling Tools is a change', db.SetCategoryEnabled('Tools', true), true)
   pipeline.Refresh('tools-back')
   local full = windowIn(pipeline.Model(), 'Tools')
-  check('the window expands back for its two items', full.height, TITLE + (18 + CELL) + 6 + PADDING)
+  check('the window expands back for its two items', full.height, TITLE + (18 + CELL) + 6 + PADDING + SEARCH)
 
   -- The floor does not eat the bands a window with content carries.
   local flow = addon.modules['Flow']
@@ -1125,7 +1168,7 @@ local function testBankWindows()
   check('no backpack window leaks a bank item',
     bankItemsIn(windowIn(models, 'Backpack')) + bankItemsIn(windowIn(models, 'Tradeskills')), 0)
   check('opening the bank leaves the backpack windows the size they were',
-    windowIn(models, 'Backpack').height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY)
+    windowIn(models, 'Backpack').height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY + SEARCH)
 
   -- The bag-level chrome (#42, #36, #47): one window per side carries the free-slot count, and only
   -- the backpack side carries the money bar — a coin row on a bank window reads as a second purse.
@@ -1149,7 +1192,7 @@ local function testBankWindows()
     tostring(windowIn(models, 'Bank Quests').emptySlots) .. '/'
       .. tostring(windowIn(models, 'Bank Tradeskills').emptySlots), 'nil/nil')
   check('a bank window is sized for its cell and not for a money band',
-    bank.height, TITLE + 2 * (18 + CELL) + 2 * 6 + CELL + 8)
+    bank.height, TITLE + 2 * (18 + CELL) + 2 * 6 + CELL + 8 + SEARCH)
 
   -- Issue #44's count on the bank side: a section counts the bag of its family **on its own side**,
   -- so the two herb bags never add up into one number.
@@ -1181,7 +1224,7 @@ local function testBankWindows()
   check('and no slot to point at', harvest.FirstFreeSlot('bank'), nil)
   check('so its base window carries no count', full.emptySlots, nil)
   check('and is the size it was without the cell',
-    full.height, TITLE + 2 * (18 + CELL) + 2 * 6 + 8)
+    full.height, TITLE + 2 * (18 + CELL) + 2 * 6 + 8 + SEARCH)
   slotCounts = savedSlots
   harvest.Invalidate()
   pipeline.Refresh('47-bank-open-again')

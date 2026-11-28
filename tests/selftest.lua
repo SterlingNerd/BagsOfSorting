@@ -231,8 +231,10 @@ local function testFlow(state)
     3 * CELL + constants.WINDOW_PADDING * 2)
   -- Issue #43: with nothing in it a window draws no body, and its height is the chrome floor — the art
   -- `HeldBagLayout` draws is 95 px end to end and the client cannot shrink its bottom corners below 72.
-  check(state, 'an empty window is floored at the chrome height, not a body cell', empty.height,
-    constants.WINDOW_CHROME_HEIGHT)
+  check(state, 'an empty window is the chrome floor once the search band and one header band fit below the title',
+    empty.height,
+    -- title + search band + one header band + section gap + padding (96 > 95 chrome floor)
+    constants.WINDOW_TITLE_HEIGHT + constants.SEARCH_HEIGHT + constants.SECTION_TITLE_HEIGHT + constants.WINDOW_PADDING + 6)
   -- FR-48 (issue #32): the money bar sits 8 px in from the window's bottom edge and is 13 px
   -- tall, so the window that carries it has to be taller than its own padding or the bar covers
   -- the last row. Issue #42: only the window the model gave the bar to reserves that band.

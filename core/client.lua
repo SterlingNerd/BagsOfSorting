@@ -18,6 +18,17 @@ local function has(t, key)
   return t and t[key] ~= nil
 end
 
+-- Bag-cleanup API used by Compress (issue #60). Forever's C_Container predates
+-- CleanUpBags/CleanUpBankBags, so try the namespace first, then the classic-era
+-- globals (CleanUp*/BlizzSort*). Returns false when the client has nothing.
+local function cleanupAPI(kind)  -- 'Bags' | 'BankBags'
+  local api = C_Container and C_Container['CleanUp' .. kind]
+  if api then return api end
+  api = _G['CleanUp' .. kind]
+  if api then return api end
+  return _G['BlizzSort' .. kind]
+end
+
 ---@class BoSCapabilities
 local caps = {
   isForever = isCamelot,
@@ -25,6 +36,8 @@ local caps = {
   hasWarbank = C_Warbank ~= nil,
   hasReagentBank = has(Enum, 'BagIndex') and Enum.BagIndex.ReagentBag ~= nil,
   hasBlizzSort = BlizzSortBags ~= nil,
+  cleanupBags = cleanupAPI('Bags'),
+  cleanupBankBags = cleanupAPI('BankBags'),
   hasContainerQuestInfo = has(C_Container, 'GetContainerItemQuestInfo'),
   hasModernMoney = GetCoinTextureString ~= nil,
   hasAsyncItemFetch = has(C_Item, 'RequestLoadItemDataByID'),
@@ -74,6 +87,7 @@ function client.Probe()
     'itemButtonType', 'hasWarbank', 'hasReagentBank', 'hasBlizzSort', 'hasContainerQuestInfo',
     'hasModernMoney', 'hasAsyncItemFetch', 'hasSearchMatcher', 'hasSearchMatcherContainer',
     'hasIconPicker', 'hasEditMode', 'hasSettingsAPI',
+    'cleanupBags', 'cleanupBankBags',
   }) do
     line('%s=%s%s', key, tostring(caps[key]), ASSUMED[key] and ' (assumed)' or '')
   end

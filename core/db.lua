@@ -14,6 +14,7 @@ local db = addon:NewModule('DB')
 
 local log = addon:GetModule('Log')
 local constants = addon:GetModule('Constants')
+local client = addon:GetModule('Client')
 
 local BAG = constants.BAG_FAMILY
 
@@ -741,15 +742,29 @@ function db.Compress(kind)
   end
   local harvesting = addon:GetModule('Harvest')
   local sorting = db.Settings().sorting
-  if kind == 'bank' and harvesting.BankOpen() and sorting.sortBankWithBackpack then
-    C_Container.CleanUpBags()
-    C_Container.CleanUpBankBags()
-  elseif kind == 'bank' then
-    C_Container.CleanUpBankBags()
-  else
-    C_Container.CleanUpBags()
+  local function clean(which)  -- 'Bags' | 'BankBags'
+    local api = client.get('cleanup' .. which)
+    if not api then
+      log.Error('compress refused: this client has no bag-cleanup API')
+      return false
+    end
+    api()
+    return true
   end
-  print('|cff00ff00BagsOfSorting|r: compressed ' .. kind)
+  local ran = false
+  if kind == 'bank' and harvesting.BankOpen() and sorting.sortBankWithBackpack then
+    ran = clean('Bags') or ran
+    ran = clean('BankBags') or ran
+  elseif kind == 'bank' then
+    ran = clean('BankBags')
+  else
+    ran = clean('Bags')
+  end
+  if ran then
+    print('|cff00ff00BagsOfSorting|r: compressed ' .. kind)
+  else
+    print('|cffff0000BagsOfSorting|r: compress is not available on this client')
+  end
 end
 
 --- FR-47 / issue #39: the window menu's Clear New on Close. Off leaves the New section tracking the

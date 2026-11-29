@@ -217,28 +217,32 @@ local function create(config)
   frame.config = config
   byId[config.id] = wf
 
-  -- Search box (issue #33, FR-50): one query drives every window. The box writes the query to the
-  -- search module (which also calls C_Container.SetItemSearch so the client's own bag buttons
-  -- agree with ours) and refreshes; rendering syncs every box back to the current query.
-  local searchBox = CreateFrame('EditBox', nil, frame, 'InputBoxTemplate')
-  searchBox:SetHeight(20)
-  searchBox:SetPoint('TOPLEFT', frame, 'TOPLEFT', constants.WINDOW_PADDING, -constants.WINDOW_TITLE_HEIGHT)
-  searchBox:SetAutoFocus(false)
-  searchBox:SetScript('OnTextChanged', function(self)
-    if search.Set(self:GetText()) then pipeline.Refresh('search') end
-    wf.searchHint:SetShown(self:GetText() == '')
-  end)
-  searchBox:SetScript('OnEditFocusGained', function(self) wf.searchHint:Hide() end)
-  searchBox:SetScript('OnEditFocusLost', function(self)
-    wf.searchHint:SetShown(self:GetText() == '')
-    self:HighlightText(0, 0)
-  end)
-  wf.searchBox = searchBox
+  -- Search box (issue #33, FR-50): only the default backpack window draws one. The query drives
+  -- every window's dimming, so searching in the backpack dims bank-window items too; there's no
+  -- duplicated search bar on every window.
+  local hasSearch = config.kind == 'backpack' and config.name == 'Backpack'
+  if hasSearch then
+    local searchBox = CreateFrame('EditBox', nil, frame, 'InputBoxTemplate')
+    searchBox:SetHeight(20)
+    searchBox:SetPoint('TOPLEFT', frame, 'TOPLEFT', constants.WINDOW_PADDING, -constants.WINDOW_TITLE_HEIGHT)
+    searchBox:SetAutoFocus(false)
+    searchBox:SetScript('OnTextChanged', function(self)
+      if search.Set(self:GetText()) then pipeline.Refresh('search') end
+      wf.searchHint:SetShown(self:GetText() == '')
+    end)
+    searchBox:SetScript('OnEditFocusGained', function(self) wf.searchHint:Hide() end)
+    searchBox:SetScript('OnEditFocusLost', function(self)
+      wf.searchHint:SetShown(self:GetText() == '')
+      self:HighlightText(0, 0)
+    end)
+    wf.searchBox = searchBox
 
-  local hint = searchBox:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
-  hint:SetPoint('LEFT', 8, 0)
-  hint:SetText('Search')
-  wf.searchHint = hint
+    local hint = searchBox:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
+    hint:SetPoint('LEFT', 8, 0)
+    hint:SetText('Search')
+    wf.searchHint = hint
+  end
+  wf.hasSearch = hasSearch
 
   return wf
 end
@@ -323,13 +327,16 @@ function windows.Render(model)
   frame:SetScale(model.scale or 1)
   frame:SetSize(model.width, model.height)
 
-  -- Every window's search box mirrors the current query: one global query drives all windows.
-  -- Setting the same text is a no-op (search.Set returns false), so this cannot loop back into
-  -- a refresh.
-  local current = search.Get()
-  if wf.searchBox:GetText() ~= current then wf.searchBox:SetText(current) end
-  wf.searchHint:SetShown(current == '')
-  wf.searchBox:SetWidth(model.width - constants.WINDOW_PADDING * 2)
+  -- Only the default backpack window has a search box; it mirrors the current query. One global
+  -- query drives every window's dimming, so searching here dims bank-window items too.
+  if wf.hasSearch then
+    local current = search.Get()
+    -- Setting the same text is a no-op (search.Set returns false), so this cannot loop back into
+    -- a refresh.
+    if wf.searchBox:GetText() ~= current then wf.searchBox:SetText(current) end
+    wf.searchHint:SetShown(current == '')
+    wf.searchBox:SetWidth(model.width - constants.WINDOW_PADDING * 2)
+  end
   -- Issue #31/#43: the client's own answer to a window shorter than its border art — the same call
   -- `ContainerFrameMixin:UpdateFrameSize` makes (`ContainerFrame.lua:992`). Without it every window we
   -- render draws its bottom corners at their full 512 px atlas. Measured 2026-10-20/21 (`/bos test 43`):

@@ -53,9 +53,9 @@ local SECTION_GAP = 6
 ---@return BoSWindowModel
 function flow.Layout(window)
   local maxColumns = window.columns or 5
-  -- The search box (issue #33) claims the top of the content area on every window, so sections
-  -- start below it and the window grows to match (bank windows included).
-  local contentHeight = constants.SEARCH_HEIGHT
+  -- The search box (issue #33) claims the top of the content area, but only on the window that
+  -- draws one (the default backpack window); other windows start their sections at the title band.
+  local contentHeight = window.showSearch and constants.SEARCH_HEIGHT or 0
   local widest = 0
 
   for _, section in ipairs(window.sections) do

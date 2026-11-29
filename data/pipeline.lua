@@ -167,6 +167,9 @@ function pipeline.Assign(placements)
         scale = config.scale or 1,
         config = config,
         sections = {},
+        -- Issue #33: only the default backpack window draws the search box; every other window
+        -- is a plain view over the same inventory with no duplicated search bar.
+        showSearch = config.kind == 'backpack' and config.name == 'Backpack',
       }
 
       -- Equipment windows (w11 backpack, w12 bank): dynamically create one section per equipment set category

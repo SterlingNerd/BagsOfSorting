@@ -324,6 +324,12 @@ for _, window in ipairs(model) do names[#names + 1] = window.name end
 check('profile order is model order', table.concat(names, ','),
   -- issue #41 inserted two between Quests and Tools; issue #57 put Equipment between Tradeskills and Tools
   'Backpack,Quests,Consumables,Tradeskills,Equipment,Tools')
+-- Issue #33: only the default backpack window reserves the search band.
+local showSearchWindows = {}
+for _, window in ipairs(model) do
+  if window.showSearch then showSearchWindows[#showSearchWindows + 1] = window.name end
+end
+check('only the default Backpack window has a search box', table.concat(showSearchWindows, ','), 'Backpack')
 local backpack = windowIn(model, 'Backpack')
 local quests = windowIn(model, 'Quests')
 local tools = windowIn(model, 'Tools')
@@ -352,7 +358,7 @@ local TITLE = 40 -- constants.WINDOW_TITLE_HEIGHT: the band that clears the wind
 local SEARCH = 24 -- constants.SEARCH_HEIGHT: the search box at the top of the content area (issue #33)
 check('window is never narrower than its column budget', backpack.width, 5 * CELL + 16)
 check('Quests is sized to its one 2-item section and no money band',
-  quests.height, TITLE + (18 + CELL) + 6 + 8 + SEARCH)
+  quests.height, TITLE + (18 + CELL) + 6 + 8)
 check('Backpack is sized to its four sections and its free-slot cell',
   backpack.height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY + SEARCH)
 check('windows are sized independently', quests.height ~= backpack.height, true)
@@ -372,7 +378,7 @@ check('the other backpack windows do not repeat the same number', quests.emptySl
 check('the indicator gets its own cell after the last section',
   backpack.emptyOffsetY, 4 * (18 + CELL + 6) + SEARCH)
 check('Quests is not sized for a cell it does not draw',
-  quests.height, TITLE + (18 + CELL) + 6 + 8 + SEARCH)
+  quests.height, TITLE + (18 + CELL) + 6 + 8)
 
 -- Priority ladder, measured against the real item that motivated it: Winterhoof Cleansing Totem is
 -- type Armor *and* a quest item. Junk (10) also matches nothing here, Armor (20) does. The ladder is
@@ -441,9 +447,9 @@ check('food and drink (159)', placeOf(159), 'Consumables/Consumables')
 check('bandages (1251)', placeOf(1251), 'Consumables/Consumables')
 
 check('Consumables is sized to its one 3-item section and no money band',
-  consumables.height, TITLE + (18 + CELL) + 6 + 8 + SEARCH)
+  consumables.height, TITLE + (18 + CELL) + 6 + 8)
 check('Tradeskills is sized to its seven sections, their gaps, the herb-bag cell and the show-empty Fishing band',
-  tradeskills.height, TITLE + 7 * (18 + CELL) + 7 * 6 + CELL + 8 + (18 + 6) + SEARCH)
+  tradeskills.height, TITLE + 7 * (18 + CELL) + 7 * 6 + CELL + 8 + (18 + 6))
 check('neither new window repeats the free-slot count',
   tostring(consumables.emptySlots) .. '/' .. tostring(tradeskills.emptySlots), 'nil/nil')
 
@@ -539,6 +545,21 @@ do
   pipeline.Refresh('search')
   -- matcher matching everything: everything still placed
   check('query matches everything, nothing hidden', placedTotal(), harvested)
+
+  -- Dim decision: matcher returning nil means 'no match' (dim), ExactMatch means show.
+  local dimItem = { bagID = 0, slot = 1, name = 'Linen Cloth', type = 'Armor', subtype = 'Cloth' }
+  matchNone = true
+  check('matcher nil dims a non-matching item', search.Matches(dimItem), false)
+  matchNone = false
+  check('matcher ExactMatch keeps an item bright', search.Matches(dimItem), true)
+
+  -- Fallback: without a decisive matcher result, substring match on name/type/subtype decides.
+  matchNone = true
+  check('substring name match is bright', search.Matches(dimItem), false)
+  _G.ItemButtonUtil = nil
+  check('no matcher, substring name match is bright', search.Matches(dimItem), false)
+  _G.ItemButtonUtil = { GetItemContextMatchResultForItem = function() return nil end }
+  check('matcher nil + matching substring is bright', search.Matches({ bagID = 0, slot = 1, name = 'Query Rod', type = 'Trade Goods', subtype = 'Cloth' }), true)
 
   search.Set('')
   client.has = origHas
@@ -982,7 +1003,7 @@ local function testEmptyWindowCollapses()
   check('re-enabling Tools is a change', db.SetCategoryEnabled('Tools', true), true)
   pipeline.Refresh('tools-back')
   local full = windowIn(pipeline.Model(), 'Tools')
-  check('the window expands back for its two items', full.height, TITLE + (18 + CELL) + 6 + PADDING + SEARCH)
+  check('the window expands back for its two items', full.height, TITLE + (18 + CELL) + 6 + PADDING)
 
   -- The floor does not eat the bands a window with content carries.
   local flow = addon.modules['Flow']
@@ -1196,7 +1217,7 @@ local function testBankWindows()
     tostring(windowIn(models, 'Bank Quests').emptySlots) .. '/'
       .. tostring(windowIn(models, 'Bank Tradeskills').emptySlots), 'nil/nil')
   check('a bank window is sized for its cell and not for a money band',
-    bank.height, TITLE + 2 * (18 + CELL) + 2 * 6 + CELL + 8 + SEARCH)
+    bank.height, TITLE + 2 * (18 + CELL) + 2 * 6 + CELL + 8)
 
   -- Issue #44's count on the bank side: a section counts the bag of its family **on its own side**,
   -- so the two herb bags never add up into one number.
@@ -1228,7 +1249,7 @@ local function testBankWindows()
   check('and no slot to point at', harvest.FirstFreeSlot('bank'), nil)
   check('so its base window carries no count', full.emptySlots, nil)
   check('and is the size it was without the cell',
-    full.height, TITLE + 2 * (18 + CELL) + 2 * 6 + 8 + SEARCH)
+    full.height, TITLE + 2 * (18 + CELL) + 2 * 6 + 8)
   slotCounts = savedSlots
   harvest.Invalidate()
   pipeline.Refresh('47-bank-open-again')

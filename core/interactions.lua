@@ -104,6 +104,26 @@ events.On('MERCHANT_SHOW', function()
 end)
 events.On('MERCHANT_CLOSED', function() onClose('merchant') end)
 
+-- PLAYER_INTERACTION_MANAGER_FRAME_SHOW/HIDE fire for every player interaction (vendor, bank,
+-- mail, auction house) and are more reliable than MAIL_SHOW / AUCTION_HOUSE_SHOW on this client.
+-- The vendor and bank already have their own events; this covers mail and auction house.
+events.On('PLAYER_INTERACTION_MANAGER_FRAME_SHOW', function(interactionType)
+  if interactionType == Enum.PlayerInteractionType.MailInfo then
+    onOpen()
+    pipeline.Refresh('mail')
+  elseif interactionType == Enum.PlayerInteractionType.Auctioneer then
+    onOpen()
+    pipeline.Refresh('auction-house')
+  end
+end)
+events.On('PLAYER_INTERACTION_MANAGER_FRAME_HIDE', function(interactionType)
+  if interactionType == Enum.PlayerInteractionType.MailInfo then
+    onClose('mail')
+  elseif interactionType == Enum.PlayerInteractionType.Auctioneer then
+    onClose('auction-house')
+  end
+end)
+
 -- The bank is the one interaction that also changes the container set (issue #47): containers 6..14
 -- exist only while it is open, so every open/close pair re-runs the pipeline whether or not the bank
 -- is what opened our windows. That refresh is what takes the bank windows back off the screen (AC-13).
@@ -120,9 +140,9 @@ end)
 
 -- Blizzard opens its bags from inside the frame's own OnShow, which lands after the open event we
 -- react to, so the suppression is re-applied on the way out of Blizzard's call.
--- shortcut: `OpenAllBags` is the only path the client's vendor and bank take. If another Blizzard
--- panel opens bags by a different route, widen this to `OpenAllBagsInternal`'s EventRegistry
--- callback (`ContainerFrame.lua:2090`).
+-- shortcut: `OpenAllBags` is the path the client's vendor, bank, auction house and mailbox all
+-- take. If another Blizzard panel opens bags by a different route, widen this to
+-- `OpenAllBagsInternal`'s EventRegistry callback (`ContainerFrame.lua:2090`).
 if type(OpenAllBags) == 'function' then
   hooksecurefunc('OpenAllBags', function()
     if suppressing then hideBlizzardBags() end

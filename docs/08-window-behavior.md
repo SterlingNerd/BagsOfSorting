@@ -18,18 +18,23 @@ decisions that belong to BagsOfSorting. Read the reference for evidence, this fi
 
 `layout/anchors.lua` owns the anchor rule; `layout/flow.lua` owns the stack.
 
-## Suppression: a vendor or the bank opens ours and keeps Blizzard's closed
+## Suppression: an interaction opens ours and keeps Blizzard's closed
 
 `core/interactions.lua` opens our windows and hides Blizzard's bag windows whenever an interaction
-(vendor, bank) opens a Blizzard panel, and restores on close.
+(vendor, bank, auction house, mailbox) opens a Blizzard panel, and restores on close.
 
 - The vendor events on this client are `MERCHANT_SHOW` / `MERCHANT_CLOSED` — both with no payload
   (`containers-and-bags.md`).
-- Hiding Blizzard's bag windows costs a vendor or the bank **nothing**: buy, sell out of our window,
-  deposit into the bank grid and withdraw all completed with the ordinary `ITEM_LOCK_CHANGED` +
-  `BAG_UPDATE` pair on both sides (issue #38, measured 2026-10-22).
-- `ToggleAllBags` is **not hooked**, so a deliberate `CTRL-B` — even while the vendor is open — brings
-  the client's frames back and they stay. The player always keeps the real bags (`FR-51`).
+- The bank events are `BANKFRAME_OPENED` / `BANKFRAME_CLOSED`.
+- The mailbox and auction house use `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` / `PLAYER_INTERACTION_MANAGER_FRAME_HIDE`
+  with interaction types `MailInfo` and `Auctioneer` (`MailFrame.lua`, `Blizzard_AuctionHouseFrame.lua`).
+  `MAIL_SHOW` / `AUCTION_HOUSE_SHOW` are C++ events that don't fire reliably on this client, so the
+  player-interaction events are used instead.
+- Hiding Blizzard's bag windows costs any of these interactions **nothing**: buy, sell out of our
+  window, deposit into the bank grid and withdraw all completed with the ordinary
+  `ITEM_LOCK_CHANGED` + `BAG_UPDATE` pair on both sides (issue #38, measured 2026-10-22).
+- `ToggleAllBags` is **not hooked**, so a deliberate `CTRL-B` — even while any interaction is open —
+  brings the client's frames back and they stay. The player always keeps the real bags (`FR-51`).
 - Known shortcut: an interaction opens **our** windows whenever none are open, so `/bos hide`
   immediately before a vendor ends with ours open. Upgrade it when the open/close pair is symmetric.
 

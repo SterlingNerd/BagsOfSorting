@@ -729,6 +729,29 @@ function db.SetSortBankWithBackpack(enabled)
   return true
 end
 
+--- Issue #60: Compress stacks using Blizzard's CleanUp APIs. Combat-gated: refuse in
+--- combat (the API is protected). When the bank is open and 'Sort bank with backpack'
+--- is on, one compress runs both CleanUpBags() (backpack) and CleanUpBankBags() (bank);
+--- otherwise it runs only the API for the container the window represents.
+---@param kind string  -- 'backpack' | 'bank'
+function db.Compress(kind)
+  if InCombatLockdown() then
+    log.Error('compress refused: in combat')
+    return
+  end
+  local harvesting = addon:GetModule('Harvest')
+  local sorting = db.Settings().sorting
+  if kind == 'bank' and harvesting.BankOpen() and sorting.sortBankWithBackpack then
+    C_Container.CleanUpBags()
+    C_Container.CleanUpBankBags()
+  elseif kind == 'bank' then
+    C_Container.CleanUpBankBags()
+  else
+    C_Container.CleanUpBags()
+  end
+  print('|cff00ff00BagsOfSorting|r: compressed ' .. kind)
+end
+
 --- FR-47 / issue #39: the window menu's Clear New on Close. Off leaves the New section tracking the
 --- client's own list, so a hover is the only thing that takes an item out of it.
 ---@param enabled boolean

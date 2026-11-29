@@ -219,6 +219,8 @@ local slotCounts = { [-1] = 32, [0] = 20, [1] = 6, [2] = 6, [3] = 6, [5] = 4, [6
 -- GetItemInfo knows nothing (FR-103).
 local NEVER_SEEN = 1005
 
+local compressCalls = 0
+
 _G.C_Container = {
   GetContainerNumSlots = function(index)
     return slotCounts[index] or (contents[index] and #contents[index] or 0)
@@ -253,7 +255,10 @@ _G.C_Container = {
     local fixture = itemID and byID[itemID]
     return { isQuestItem = fixture and fixture.isQuestItem or false }
   end,
+  SortBags = function() compressCalls = (compressCalls or 0) + 1 end,
+  SortBankBags = function() compressCalls = (compressCalls or 0) + 1 end,
 }
+addon.modules['Client'].refreshCaps()
 
 _G.C_Item = {
   GetItemInfoInstant = function(itemID)
@@ -1099,6 +1104,26 @@ local function testBankOpensOurBags()
 end
 
 testBankOpensOurBags()
+
+-- Issue #60: Compress calls the right sort API for the window's container, and refuses in combat.
+local function testCompress()
+  local db = addon.modules['DB']
+  compressCalls = 0
+  db.Compress('backpack')
+  check('compress backpack calls SortBags', compressCalls, 1)
+
+  compressCalls = 0
+  db.Compress('bank')
+  check('compress bank calls SortBankBags/SortBags', compressCalls, 1)
+
+  _G.InCombatLockdown = function() return true end
+  compressCalls = 0
+  db.Compress('backpack')
+  check('compress refuses in combat', compressCalls, 0)
+  _G.InCombatLockdown = function() return false end
+end
+
+testCompress()
 
 -- Hard rule 2: Blizzard's container frames are Blizzard's to hide during a combat lockdown. Ours
 -- still open — the render half is already deferred by core/init.lua.

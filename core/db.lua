@@ -730,10 +730,10 @@ function db.SetSortBankWithBackpack(enabled)
   return true
 end
 
---- Issue #60: Compress stacks using Blizzard's CleanUp APIs. Combat-gated: refuse in
---- combat (the API is protected). When the bank is open and 'Sort bank with backpack'
---- is on, one compress runs both CleanUpBags() (backpack) and CleanUpBankBags() (bank);
---- otherwise it runs only the API for the container the window represents.
+--- Issue #60: Compress stacks using Blizzard's sort API. Combat-gated: refuse in
+--- combat (the API is protected). Forever exposes `C_Container.SortBags()` for backpack
+--- and (when present) `C_Container.SortBankBags()` for bank; `CleanUpBags`/`CleanUpBankBags`
+--- do not exist on this client. One click runs the right API for the window's container.
 ---@param kind string  -- 'backpack' | 'bank'
 function db.Compress(kind)
   if InCombatLockdown() then
@@ -743,9 +743,9 @@ function db.Compress(kind)
   local harvesting = addon:GetModule('Harvest')
   local sorting = db.Settings().sorting
   local function clean(which)  -- 'Bags' | 'BankBags'
-    local api = client.get('cleanup' .. which)
+    local api = client.get('sort' .. which)
     if not api then
-      log.Error('compress refused: this client has no bag-cleanup API')
+      log.Error('compress refused: this client has no bag-sort API')
       return false
     end
     api()
@@ -756,7 +756,7 @@ function db.Compress(kind)
     ran = clean('Bags') or ran
     ran = clean('BankBags') or ran
   elseif kind == 'bank' then
-    ran = clean('BankBags')
+    ran = clean('BankBags') or clean('Bags')
   else
     ran = clean('Bags')
   end

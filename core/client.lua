@@ -38,6 +38,8 @@ local caps = {
   hasBlizzSort = BlizzSortBags ~= nil,
   cleanupBags = cleanupAPI('Bags'),
   cleanupBankBags = cleanupAPI('BankBags'),
+  sortBags = C_Container and C_Container.SortBags,
+  sortBankBags = C_Container and C_Container.SortBankBags,
   hasContainerQuestInfo = has(C_Container, 'GetContainerItemQuestInfo'),
   hasModernMoney = GetCoinTextureString ~= nil,
   hasAsyncItemFetch = has(C_Item, 'RequestLoadItemDataByID'),
@@ -69,6 +71,15 @@ function client.has(key)
   return caps[key] == true
 end
 
+--- Re-evaluate capabilities that depend on C_Container. Called by the headless test harness
+--- after it builds its C_Container stub (modules load before the stub exists).
+function client.refreshCaps()
+  caps.cleanupBags = cleanupAPI('Bags')
+  caps.cleanupBankBags = cleanupAPI('BankBags')
+  caps.sortBags = C_Container and C_Container.SortBags
+  caps.sortBankBags = C_Container and C_Container.SortBankBags
+end
+
 --- Facts that need a player to exist. Called at PLAYER_LOGIN, printed by `/bos`
 --- (docs/06 M0: this dump is the Forever fact verification tool).
 ---@return string[]
@@ -88,6 +99,7 @@ function client.Probe()
     'hasModernMoney', 'hasAsyncItemFetch', 'hasSearchMatcher', 'hasSearchMatcherContainer',
     'hasIconPicker', 'hasEditMode', 'hasSettingsAPI',
     'cleanupBags', 'cleanupBankBags',
+    'sortBags', 'sortBankBags',
   }) do
     line('%s=%s%s', key, tostring(caps[key]), ASSUMED[key] and ' (assumed)' or '')
   end

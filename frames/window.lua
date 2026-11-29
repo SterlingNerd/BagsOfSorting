@@ -21,6 +21,7 @@ local dropdown = addon:GetModule('Dropdown')
 local editModals = addon:GetModule('EditModals')
 local db = addon:GetModule('DB')
 local pipeline = addon:GetModule('Pipeline')
+local search = addon:GetModule('Search')
 
 ---@class BoSWindowFrame
 ---@field frame Frame
@@ -215,6 +216,33 @@ local function create(config)
   local wf = { frame = frame, sections = {}, config = config }
   frame.config = config
   byId[config.id] = wf
+
+  -- Search box (issue #33, FR-50): only the default backpack window draws one. The query drives
+  -- every window's dimming, so searching in the backpack dims bank-window items too; there's no
+  -- duplicated search bar on every window.
+  local hasSearch = config.kind == 'backpack' and config.name == 'Backpack'
+  if hasSearch then
+    local searchBox = CreateFrame('EditBox', nil, frame, 'InputBoxTemplate')
+    searchBox:SetHeight(20)
+    searchBox:SetAutoFocus(false)
+    searchBox:SetScript('OnTextChanged', function(self)
+      if search.Set(self:GetText()) then pipeline.Refresh('search') end
+      wf.searchHint:SetShown(self:GetText() == '')
+    end)
+    searchBox:SetScript('OnEditFocusGained', function(self) wf.searchHint:Hide() end)
+    searchBox:SetScript('OnEditFocusLost', function(self)
+      wf.searchHint:SetShown(self:GetText() == '')
+      self:HighlightText(0, 0)
+    end)
+    wf.searchBox = searchBox
+
+    local hint = searchBox:CreateFontString(nil, 'OVERLAY', 'GameFontDisableSmall')
+    hint:SetPoint('LEFT', 8, 0)
+    hint:SetText('Search')
+    wf.searchHint = hint
+  end
+  wf.hasSearch = hasSearch
+
   return wf
 end
 
@@ -297,6 +325,22 @@ function windows.Render(model)
   frame.TitleContainer.TitleText:SetText(model.name)
   frame:SetScale(model.scale or 1)
   frame:SetSize(model.width, model.height)
+
+  -- Only the default backpack window has a search box. It sits below the items and just above
+  -- the money bar (flow reserved the band at the bottom of the content area), with a little extra
+  -- left margin so it does not touch the window edge.
+  if wf.hasSearch then
+    local current = search.Get()
+    -- Setting the same text is a no-op (search.Set returns false), so this cannot loop back into
+    -- a refresh.
+    if wf.searchBox:GetText() ~= current then wf.searchBox:SetText(current) end
+    wf.searchHint:SetShown(current == '')
+    wf.searchBox:ClearAllPoints()
+    wf.searchBox:SetPoint('TOPLEFT', frame, 'TOPLEFT',
+      constants.SEARCH_LEFT_MARGIN,
+      -(constants.WINDOW_TITLE_HEIGHT + (model.searchOffsetY or 0) + constants.SEARCH_TOP_MARGIN))
+    wf.searchBox:SetWidth(model.width - constants.SEARCH_LEFT_MARGIN - constants.WINDOW_PADDING)
+  end
   -- Issue #31/#43: the client's own answer to a window shorter than its border art — the same call
   -- `ContainerFrameMixin:UpdateFrameSize` makes (`ContainerFrame.lua:992`). Without it every window we
   -- render draws its bottom corners at their full 512 px atlas. Measured 2026-10-20/21 (`/bos test 43`):

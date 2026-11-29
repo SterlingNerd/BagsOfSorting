@@ -17,6 +17,10 @@ local pool = addon:GetModule('Pool')
 local dropdown = addon:GetModule('Dropdown')
 local db = addon:GetModule('DB')
 local pipeline = addon:GetModule('Pipeline')
+local search = addon:GetModule('Search')
+
+-- Blizzard dims non-matching search results instead of hiding them; match that look.
+local SEARCH_DIM_ALPHA = 0.35
 
 local SIZE = constants.BUTTON_SIZE
 
@@ -151,6 +155,8 @@ function itemFrames.Paint(entry, item, parent)
   -- UpdateItemContextMatching, UpdateCooldown, SetReadable — arrive with the milestone that owns
   -- each one (FR-65 junk).
 
+  -- Dim non-matching search results like Blizzard's own UI instead of hiding them.
+  entry.parent:SetAlpha(search.Matches(item) and 1 or SEARCH_DIM_ALPHA)
   entry.parent:Show()
   entry.button:Show()
   -- Blizzard's own quest overlay: fills IconQuestTexture (the "!") when the slot's item starts a quest.

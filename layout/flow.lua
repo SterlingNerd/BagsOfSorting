@@ -41,6 +41,7 @@ local SECTION_GAP = 6
 ---@field emptySlots number?   -- free slots in the player's bags, on the window that shows them
 ---@field emptySlot BoSFreeSlot?  -- the real empty slot the indicator points at
 ---@field emptyOffsetY number?    -- the cell flow reserved for it
+---@field searchOffsetY number?   -- where flow reserved the search band (issue #33)
 ---@field showMoney boolean?      -- this window carries the money bar (issue #42: one window does)
 ---@field width number
 ---@field height number
@@ -112,6 +113,14 @@ function flow.Layout(window)
   if (window.emptySlots or 0) > 0 then
     window.emptyOffsetY = contentHeight
     contentHeight = contentHeight + CELL
+  end
+
+  -- Issue #33: the search box sits below the items and just above the money bar, only on the
+  -- window that draws one (the default backpack window). Reserve its band at the bottom of the
+  -- content area so sections above it are not pushed down.
+  if window.showSearch then
+    window.searchOffsetY = contentHeight
+    contentHeight = contentHeight + constants.SEARCH_HEIGHT
   end
 
   window.width = math.max(widest, maxColumns * CELL) + constants.WINDOW_PADDING * 2

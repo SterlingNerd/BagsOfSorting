@@ -49,6 +49,19 @@ constants.WINDOW_PADDING = 8
 -- window budgets 48 px for its titlebar and attic (`ContainerFrameMixin:GetPaddingHeight`).
 constants.WINDOW_TITLE_HEIGHT = 40
 
+-- The search box (issue #33) sits at the top of the content area, below the title band that
+-- clears the window portrait: 20 px for the edit box plus a little clearance before the first
+-- section. Every window gets one (bank windows too), so every window's content starts this far
+-- below its title band.
+constants.SEARCH_HEIGHT = 24
+
+-- Extra left margin on the search box so it does not touch the window edge (issue #33 follow-up).
+constants.SEARCH_LEFT_MARGIN = constants.WINDOW_PADDING + 4
+
+-- Extra gap between the last item row and the search box so it does not crowd the items (issue
+-- #33 follow-up).
+constants.SEARCH_TOP_MARGIN = 6
+
 -- The money bar is SmallMoneyFrameTemplate: 13 px tall, inset 8 px from the window's bottom edge,
 -- with a 17 px coin-box border and Blizzard's own 4 px clearance above it (ContainerFrame.xml,
 -- ContainerFrame.lua:UpdateCurrencyFrames). Its top edge therefore lands 21 px off the bottom edge

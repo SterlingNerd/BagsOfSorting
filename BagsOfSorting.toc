@@ -33,6 +33,7 @@ core\context.lua
 core\async.lua
 core\pool.lua
 core\db.lua
+core\search.lua
 
 filters\registry.lua
 filters\fields.lua

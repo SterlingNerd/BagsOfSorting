@@ -130,6 +130,7 @@ local ORDER = {
   'core/async.lua',
   'core/pool.lua',
   'core/db.lua',
+  'core/search.lua',
   'filters/registry.lua',
   'filters/fields.lua',
   'data/harvest.lua',
@@ -323,6 +324,12 @@ for _, window in ipairs(model) do names[#names + 1] = window.name end
 check('profile order is model order', table.concat(names, ','),
   -- issue #41 inserted two between Quests and Tools; issue #57 put Equipment between Tradeskills and Tools
   'Backpack,Quests,Consumables,Tradeskills,Equipment,Tools')
+-- Issue #33: only the default backpack window reserves the search band.
+local showSearchWindows = {}
+for _, window in ipairs(model) do
+  if window.showSearch then showSearchWindows[#showSearchWindows + 1] = window.name end
+end
+check('only the default Backpack window has a search box', table.concat(showSearchWindows, ','), 'Backpack')
 local backpack = windowIn(model, 'Backpack')
 local quests = windowIn(model, 'Quests')
 local tools = windowIn(model, 'Tools')
@@ -348,11 +355,12 @@ check('catch-all needs one row', catchall and catchall.rows, 1)
 local CELL = 38
 local MONEY = 17 -- constants.MONEY_BAR_SPACE: the band the money bar claims (issue #32)
 local TITLE = 40 -- constants.WINDOW_TITLE_HEIGHT: the band that clears the window portrait (issue #34)
+local SEARCH = 24 -- constants.SEARCH_HEIGHT: the search box at the top of the content area (issue #33)
 check('window is never narrower than its column budget', backpack.width, 5 * CELL + 16)
 check('Quests is sized to its one 2-item section and no money band',
   quests.height, TITLE + (18 + CELL) + 6 + 8)
 check('Backpack is sized to its four sections and its free-slot cell',
-  backpack.height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY)
+  backpack.height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY + SEARCH)
 check('windows are sized independently', quests.height ~= backpack.height, true)
 
 -- Issue #36: the free-slot indicator. One slot at the end of the default backpack window carrying
@@ -369,6 +377,8 @@ check('the slot it points at travels with the count',
 check('the other backpack windows do not repeat the same number', quests.emptySlots, nil)
 check('the indicator gets its own cell after the last section',
   backpack.emptyOffsetY, 4 * (18 + CELL + 6))
+check('the search band starts below all content (issue #33 follow-up)',
+  backpack.searchOffsetY, 4 * (18 + CELL + 6) + CELL)
 check('Quests is not sized for a cell it does not draw',
   quests.height, TITLE + (18 + CELL) + 6 + 8)
 
@@ -476,7 +486,7 @@ check('no other backpack window carries it',
   .. '/' .. tostring(tradeskills.showMoney) .. '/' .. tostring(tools.showMoney),
   'nil/nil/nil/nil')
 check('the backpack window is the only one sized for the money band',
-  backpack.height - (4 * (18 + CELL) + 4 * 6 + CELL + 8 + TITLE), MONEY)
+  backpack.height - (4 * (18 + CELL) + 4 * 6 + CELL + 8 + TITLE), MONEY + SEARCH)
 
 -- FR-15: with duplication off, every harvested item is drawn exactly once **across every window**.
 local drawn, seen = 0, {}
@@ -500,7 +510,67 @@ end
 -- AC-97 shape: only the never-seen ID costs a tier-3 request.
 check('tier-3 requests issued', pipeline.Last().requestsIssued, 1)
 
--- /bos find: which container index holds an item. 1001 sits in the backpack, 999999 nowhere.
+-- Issue #33 / FR-50: search dims non-matches instead of hiding them (Blizzard's own UI does the
+-- same). Off the client `client.has('searchMatcher')` is false so everything matches; here we
+-- stub the matcher to prove items are never removed by search, only dimmed.
+do
+  local search = addon.modules['Search']
+  local client = addon.modules['Client']
+  local origHas = client.has
+  client.has = function(key) return key == 'searchMatcher' end
+  _G.Enum = _G.Enum or {}
+  _G.Enum.ItemContextMatchResult = { None = 0, ExactMatch = 1, PartialMatch = 2 }
+  _G.ItemLocation = { CreateFromBagAndSlot = function() return {} end }
+  local matchNone = true
+  _G.ItemButtonUtil = { GetItemContextMatchResultForItem = function()
+    return matchNone and _G.Enum.ItemContextMatchResult.None or _G.Enum.ItemContextMatchResult.ExactMatch
+  end }
+
+  local function placedTotal()
+    local total, m = 0, pipeline.Model()
+    for _, window in ipairs(m) do
+      for _, section in ipairs(window.sections) do
+        total = total + #section.items
+      end
+    end
+    return total
+  end
+
+  local harvested = #harvest.Items()
+
+  search.Set('query')
+  pipeline.Refresh('search')
+  -- matcher matching nothing: nothing is hidden, everything stays placed (just dimmed)
+  check('query dims non-matches but hides nothing', placedTotal(), harvested)
+
+  matchNone = false
+  pipeline.Refresh('search')
+  -- matcher matching everything: everything still placed
+  check('query matches everything, nothing hidden', placedTotal(), harvested)
+
+  -- Dim decision: matcher returning nil means 'no match' (dim), ExactMatch means show.
+  local dimItem = { bagID = 0, slot = 1, name = 'Linen Cloth', type = 'Armor', subtype = 'Cloth' }
+  matchNone = true
+  check('matcher nil dims a non-matching item', search.Matches(dimItem), false)
+  matchNone = false
+  check('matcher ExactMatch keeps an item bright', search.Matches(dimItem), true)
+
+  -- Fallback: without a decisive matcher result, substring match on name/type/subtype decides.
+  matchNone = true
+  check('substring name match is bright', search.Matches(dimItem), false)
+  _G.ItemButtonUtil = nil
+  check('no matcher, substring name match is bright', search.Matches(dimItem), false)
+  _G.ItemButtonUtil = { GetItemContextMatchResultForItem = function() return nil end }
+  check('matcher nil + matching substring is bright', search.Matches({ bagID = 0, slot = 1, name = 'Query Rod', type = 'Trade Goods', subtype = 'Cloth' }), true)
+
+  search.Set('')
+  client.has = origHas
+  _G.ItemButtonUtil = nil
+  _G.ItemLocation = nil
+  pipeline.Refresh('smoke')
+end
+
+-- /bos find:, which container index holds an item. 1001 sits in the backpack, 999999 nowhere.
 check('find locates an item across container indices', addon.modules['Diag'].Find(1001), 1)
 check('find reports nothing for an absent item', addon.modules['Diag'].Find(999999), 0)
 -- /bos test 3: the PLAYERBANKSLOTS_CHANGED payload is a **bank bag slot 1..9**, not a container
@@ -686,7 +756,7 @@ local function testFullBags()
   check('the window carries no count', full.emptySlots, nil)
   check('the window carries no slot', full.emptySlot, nil)
   check('no cell, so the window is the size it was before the indicator existed',
-    full.height, TITLE + 4 * (18 + CELL) + 4 * 6 + 8 + MONEY)
+    full.height, TITLE + 4 * (18 + CELL) + 4 * 6 + 8 + MONEY + SEARCH)
   slotCounts = saved
   harvest.Invalidate()
   pipeline.Refresh('free-space')
@@ -1125,7 +1195,7 @@ local function testBankWindows()
   check('no backpack window leaks a bank item',
     bankItemsIn(windowIn(models, 'Backpack')) + bankItemsIn(windowIn(models, 'Tradeskills')), 0)
   check('opening the bank leaves the backpack windows the size they were',
-    windowIn(models, 'Backpack').height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY)
+    windowIn(models, 'Backpack').height, TITLE + 4 * (18 + CELL) + 4 * 6 + CELL + 8 + MONEY + SEARCH)
 
   -- The bag-level chrome (#42, #36, #47): one window per side carries the free-slot count, and only
   -- the backpack side carries the money bar — a coin row on a bank window reads as a second purse.

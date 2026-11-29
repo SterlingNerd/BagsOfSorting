@@ -25,6 +25,7 @@ db.CURRENT_VERSION = 10
 local DEFAULT_SETTINGS = {
   sorting = {
     item = 'nameThenQuality',   -- FR-46: nameThenQuality | qualityThenName | ilvl | expansion
+    sortBankWithBackpack = false,   -- one Compress cleans backpack + bank when bank is open (issue #60)
   },
   -- FR-43: merged is the default. 'always' is what the window menu's Show stacks toggle writes.
   -- 'session' and 'vendor' (docs/04) arrive with the mode picker, not before it.
@@ -714,6 +715,41 @@ function db.SetShowStacks(mode)
   stacking.showStacks = mode
   db.NotifyModelChanged()
   return true
+end
+
+--- Issue #60: when the bank is open, one Compress cleans both backpack and bank. Off cleans only
+--- the container the window represents.
+---@param enabled boolean
+---@return boolean changed
+function db.SetSortBankWithBackpack(enabled)
+  local sorting = db.Settings().sorting
+  if sorting.sortBankWithBackpack == enabled then return false end
+  sorting.sortBankWithBackpack = enabled
+  db.NotifyModelChanged()
+  return true
+end
+
+--- Issue #60: Compress stacks using Blizzard's CleanUp APIs. Combat-gated: refuse in
+--- combat (the API is protected). When the bank is open and 'Sort bank with backpack'
+--- is on, one compress runs both CleanUpBags() (backpack) and CleanUpBankBags() (bank);
+--- otherwise it runs only the API for the container the window represents.
+---@param kind string  -- 'backpack' | 'bank'
+function db.Compress(kind)
+  if InCombatLockdown() then
+    log.Error('compress refused: in combat')
+    return
+  end
+  local harvesting = addon:GetModule('Harvest')
+  local sorting = db.Settings().sorting
+  if kind == 'bank' and harvesting.BankOpen() and sorting.sortBankWithBackpack then
+    C_Container.CleanUpBags()
+    C_Container.CleanUpBankBags()
+  elseif kind == 'bank' then
+    C_Container.CleanUpBankBags()
+  else
+    C_Container.CleanUpBags()
+  end
+  print('|cff00ff00BagsOfSorting|r: compressed ' .. kind)
 end
 
 --- FR-47 / issue #39: the window menu's Clear New on Close. Off leaves the New section tracking the

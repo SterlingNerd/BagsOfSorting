@@ -446,7 +446,19 @@ function ShowWindowMenu(anchor, windowConfig)
     if w.id == windowConfig.id then windowIdx = i; break end
   end
   local entries = {
-    -- Issue #59 (FR-43): the stack display choice, at the top of the menu and its own line below.
+    -- Issue #60: Compress stacks using Blizzard's CleanUp APIs. Top of the menu, with a
+    -- divider beneath it so it reads as its own action group.
+    {
+      text = 'Compress',
+      value = 'compress',
+      func = function()
+        db.Compress(windowConfig.kind or 'backpack')
+        if CloseDropDownMenus then CloseDropDownMenus() end
+      end,
+      notCheckable = true,
+    },
+    dropdown.Separator(),
+    -- Issue #59 (FR-43): the stack display choice.
     -- Checked means the individual stacks are showing ('always'); unchecked is merged, the default.
     -- The entry sends a command to the model and the model re-runs the pipeline (hard rule 5).
     {
@@ -456,6 +468,17 @@ function ShowWindowMenu(anchor, windowConfig)
       func = function()
         db.SetShowStacks(db.Settings().stacking.showStacks == 'always' and 'merged' or 'always')
       end,
+      notCheckable = true,
+    },
+    {
+      text = 'Sort bank with backpack',
+      value = 'sort_bank_with_backpack',
+      checked = function() return db.Settings().sorting.sortBankWithBackpack end,
+      func = function()
+        db.SetSortBankWithBackpack(not db.Settings().sorting.sortBankWithBackpack)
+        if CloseDropDownMenus then CloseDropDownMenus() end
+      end,
+      notCheckable = true,
     },
     {
       text = 'Clear New on Close',

@@ -16,7 +16,6 @@ local enrich = addon:GetModule('Enrich')
 local classify = addon:GetModule('Classify')
 local sortmod = addon:GetModule('Sort')
 local log = addon:GetModule('Log')
-local search = addon:GetModule('Search')
 
 ---@type BoSWindowModel[]
 local model
@@ -140,22 +139,9 @@ end
 ---@return BoSWindowModel[] models
 ---@return table<string, boolean> visible
 function pipeline.Assign(placements)
-  -- Issue #33 / FR-50: with a query active, only items the client's matcher accepts are placed
-  -- into sections — search is the item->(window, section, button) map run in reverse. classify
-  -- already ran over every item; this thins placements before any section claims them, so the
-  -- grid stays compact and empty sections drop out of the model on their own.
-  local query = search.Get()
-  if query ~= '' then
-    local kept = {}
-    for name, items in pairs(placements) do
-      local out = {}
-      for _, item in ipairs(items) do
-        if search.Matches(item) then out[#out + 1] = item end
-      end
-      kept[name] = out
-    end
-    placements = kept
-  end
+  -- Issue #33 / FR-50: search dims non-matches instead of hiding them (Blizzard's own UI does the
+  -- same: every item stays placed, non-matches just go dim). classify already ran over every item;
+  -- placements pass through untouched so the grid stays compact and no item vanishes.
   local models = {}
   local shown = {}
   local placedByNonDuplicate = {}
@@ -290,7 +276,7 @@ function pipeline.Assign(placements)
           end
           if bound then break end
         end
-        if bound and search.Matches(item) then
+        if bound then
           section.items[#section.items + 1] = item
           placedByNonDuplicate[item] = true
         end
@@ -330,7 +316,6 @@ function pipeline.Assign(placements)
         for _, item in ipairs(harvest.Items()) do
           if (item.containerKind == 'bank') == entry.isBank
             and not placedByNonDuplicate[item]
-            and search.Matches(item)
             and section.itemIDSet[item.itemID] then
             section.items[#section.items + 1] = item
             placedByNonDuplicate[item] = true

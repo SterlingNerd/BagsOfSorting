@@ -13,6 +13,10 @@ local dropdown = addon:GetModule('Dropdown')
 local pipeline = addon:GetModule('Pipeline')
 local db = addon:GetModule('DB')
 local editModals = addon:GetModule('EditModals')
+local search = addon:GetModule('Search')
+
+-- Blizzard dims non-matching search results instead of hiding them.
+local SEARCH_DIM_ALPHA = 0.35
 
 local CELL = constants.BUTTON_SIZE + constants.BUTTON_GAP
 
@@ -34,6 +38,7 @@ local function refreshItemDisplay(entry, item)
   SetItemButtonQuality(entry.button, item.quality, item.link, false, item.isBound)
   SetItemButtonCount(entry.button, shown > 1 and shown or nil)
   entry.button:UpdateNewItem(item.quality)
+  entry.parent:SetAlpha(search.Matches(item) and 1 or SEARCH_DIM_ALPHA)
 end
 
 ---@class BoSSectionFrame

@@ -502,9 +502,9 @@ end
 -- AC-97 shape: only the never-seen ID costs a tier-3 request.
 check('tier-3 requests issued', pipeline.Last().requestsIssued, 1)
 
--- Issue #33 / FR-50: with a search query active, only items the client's matcher accepts are
--- placed. Off the client `client.has('searchMatcher')` is false so everything matches; here we
--- stub the matcher to prove the thinning branch runs.
+-- Issue #33 / FR-50: search dims non-matches instead of hiding them (Blizzard's own UI does the
+-- same). Off the client `client.has('searchMatcher')` is false so everything matches; here we
+-- stub the matcher to prove items are never removed by search, only dimmed.
 do
   local search = addon.modules['Search']
   local client = addon.modules['Client']
@@ -528,13 +528,17 @@ do
     return total
   end
 
+  local harvested = #harvest.Items()
+
   search.Set('query')
   pipeline.Refresh('search')
-  check('query with the matcher matching nothing draws no items', placedTotal(), 0)
+  -- matcher matching nothing: nothing is hidden, everything stays placed (just dimmed)
+  check('query dims non-matches but hides nothing', placedTotal(), harvested)
 
   matchNone = false
   pipeline.Refresh('search')
-  check('query with the matcher matching everything draws every harvested item', placedTotal(), #harvest.Items())
+  -- matcher matching everything: everything still placed
+  check('query matches everything, nothing hidden', placedTotal(), harvested)
 
   search.Set('')
   client.has = origHas
@@ -543,7 +547,7 @@ do
   pipeline.Refresh('smoke')
 end
 
--- /bos find: which container index holds an item. 1001 sits in the backpack, 999999 nowhere.
+-- /bos find:, which container index holds an item. 1001 sits in the backpack, 999999 nowhere.
 check('find locates an item across container indices', addon.modules['Diag'].Find(1001), 1)
 check('find reports nothing for an absent item', addon.modules['Diag'].Find(999999), 0)
 -- /bos test 3: the PLAYERBANKSLOTS_CHANGED payload is a **bank bag slot 1..9**, not a container

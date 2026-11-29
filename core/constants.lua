@@ -55,6 +55,10 @@ constants.WINDOW_TITLE_HEIGHT = 40
 -- below its title band.
 constants.SEARCH_HEIGHT = 24
 
+-- Extra left margin on the search box so it doesn't sit flush against the window edge once it
+-- moves below the items (issue #33 follow-up).
+constants.SEARCH_LEFT_MARGIN = constants.WINDOW_PADDING + 4
+
 -- The money bar is SmallMoneyFrameTemplate: 13 px tall, inset 8 px from the window's bottom edge,
 -- with a 17 px coin-box border and Blizzard's own 4 px clearance above it (ContainerFrame.xml,
 -- ContainerFrame.lua:UpdateCurrencyFrames). Its top edge therefore lands 21 px off the bottom edge

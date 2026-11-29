@@ -376,7 +376,9 @@ check('the slot it points at travels with the count',
   backpack.emptySlot.bagID .. ':' .. backpack.emptySlot.slot, '0:12')
 check('the other backpack windows do not repeat the same number', quests.emptySlots, nil)
 check('the indicator gets its own cell after the last section',
-  backpack.emptyOffsetY, 4 * (18 + CELL + 6) + SEARCH)
+  backpack.emptyOffsetY, 4 * (18 + CELL + 6))
+check('the search band starts below all content (issue #33 follow-up)',
+  backpack.searchOffsetY, 4 * (18 + CELL + 6) + CELL)
 check('Quests is not sized for a cell it does not draw',
   quests.height, TITLE + (18 + CELL) + 6 + 8)
 

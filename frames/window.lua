@@ -338,7 +338,7 @@ function windows.Render(model)
     wf.searchBox:ClearAllPoints()
     wf.searchBox:SetPoint('TOPLEFT', frame, 'TOPLEFT',
       constants.SEARCH_LEFT_MARGIN,
-      -(constants.WINDOW_TITLE_HEIGHT + (model.searchOffsetY or 0)))
+      -(constants.WINDOW_TITLE_HEIGHT + (model.searchOffsetY or 0) + constants.SEARCH_TOP_MARGIN))
     wf.searchBox:SetWidth(model.width - constants.SEARCH_LEFT_MARGIN - constants.WINDOW_PADDING)
   end
   -- Issue #31/#43: the client's own answer to a window shorter than its border art — the same call

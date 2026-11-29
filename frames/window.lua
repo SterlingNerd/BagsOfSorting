@@ -456,6 +456,17 @@ function ShowWindowMenu(anchor, windowConfig)
       func = function()
         db.SetShowStacks(db.Settings().stacking.showStacks == 'always' and 'merged' or 'always')
       end,
+      notCheckable = true,
+    },
+    {
+      text = 'Sort bank with backpack',
+      value = 'sort_bank_with_backpack',
+      checked = function() return db.Settings().sorting.sortBankWithBackpack end,
+      func = function()
+        db.SetSortBankWithBackpack(not db.Settings().sorting.sortBankWithBackpack)
+        if CloseDropDownMenus then CloseDropDownMenus() end
+      end,
+      notCheckable = true,
     },
     {
       text = 'Clear New on Close',

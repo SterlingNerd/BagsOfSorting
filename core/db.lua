@@ -25,6 +25,7 @@ db.CURRENT_VERSION = 10
 local DEFAULT_SETTINGS = {
   sorting = {
     item = 'nameThenQuality',   -- FR-46: nameThenQuality | qualityThenName | ilvl | expansion
+    sortBankWithBackpack = false,   -- one Compress cleans backpack + bank when bank is open (issue #60)
   },
   -- FR-43: merged is the default. 'always' is what the window menu's Show stacks toggle writes.
   -- 'session' and 'vendor' (docs/04) arrive with the mode picker, not before it.
@@ -712,6 +713,18 @@ function db.SetShowStacks(mode)
   local stacking = db.Settings().stacking
   if stacking.showStacks == mode then return false end
   stacking.showStacks = mode
+  db.NotifyModelChanged()
+  return true
+end
+
+--- Issue #60: when the bank is open, one Compress cleans both backpack and bank. Off cleans only
+--- the container the window represents.
+---@param enabled boolean
+---@return boolean changed
+function db.SetSortBankWithBackpack(enabled)
+  local sorting = db.Settings().sorting
+  if sorting.sortBankWithBackpack == enabled then return false end
+  sorting.sortBankWithBackpack = enabled
   db.NotifyModelChanged()
   return true
 end

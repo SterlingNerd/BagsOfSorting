@@ -14,6 +14,7 @@ local db = addon:NewModule('DB')
 
 local log = addon:GetModule('Log')
 local constants = addon:GetModule('Constants')
+local client = addon:GetModule('Client')
 
 local BAG = constants.BAG_FAMILY
 
@@ -729,10 +730,10 @@ function db.SetSortBankWithBackpack(enabled)
   return true
 end
 
---- Issue #60: Compress stacks using Blizzard's CleanUp APIs. Combat-gated: refuse in
---- combat (the API is protected). When the bank is open and 'Sort bank with backpack'
---- is on, one compress runs both CleanUpBags() (backpack) and CleanUpBankBags() (bank);
---- otherwise it runs only the API for the container the window represents.
+--- Issue #60: Compress stacks using Blizzard's sort API. Combat-gated: refuse in
+--- combat (the API is protected). Forever exposes `C_Container.SortBags()` for backpack
+--- and (when present) `C_Container.SortBankBags()` for bank; `CleanUpBags`/`CleanUpBankBags`
+--- do not exist on this client. One click runs the right API for the window's container.
 ---@param kind string  -- 'backpack' | 'bank'
 function db.Compress(kind)
   if InCombatLockdown() then
@@ -741,15 +742,29 @@ function db.Compress(kind)
   end
   local harvesting = addon:GetModule('Harvest')
   local sorting = db.Settings().sorting
-  if kind == 'bank' and harvesting.BankOpen() and sorting.sortBankWithBackpack then
-    C_Container.CleanUpBags()
-    C_Container.CleanUpBankBags()
-  elseif kind == 'bank' then
-    C_Container.CleanUpBankBags()
-  else
-    C_Container.CleanUpBags()
+  local function clean(which)  -- 'Bags' | 'BankBags'
+    local api = client.get('sort' .. which)
+    if not api then
+      log.Error('compress refused: this client has no bag-sort API')
+      return false
+    end
+    api()
+    return true
   end
-  print('|cff00ff00BagsOfSorting|r: compressed ' .. kind)
+  local ran = false
+  if kind == 'bank' and harvesting.BankOpen() and sorting.sortBankWithBackpack then
+    ran = clean('Bags') or ran
+    ran = clean('BankBags') or ran
+  elseif kind == 'bank' then
+    ran = clean('BankBags') or clean('Bags')
+  else
+    ran = clean('Bags')
+  end
+  if ran then
+    print('|cff00ff00BagsOfSorting|r: compressed ' .. kind)
+  else
+    print('|cffff0000BagsOfSorting|r: compress is not available on this client')
+  end
 end
 
 --- FR-47 / issue #39: the window menu's Clear New on Close. Off leaves the New section tracking the

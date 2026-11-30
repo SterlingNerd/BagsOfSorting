@@ -18,6 +18,17 @@ local function has(t, key)
   return t and t[key] ~= nil
 end
 
+-- Bag-cleanup API used by Compress (issue #60). Forever's C_Container predates
+-- CleanUpBags/CleanUpBankBags, so try the namespace first, then the classic-era
+-- globals (CleanUp*/BlizzSort*). Returns false when the client has nothing.
+local function cleanupAPI(kind)  -- 'Bags' | 'BankBags'
+  local api = C_Container and C_Container['CleanUp' .. kind]
+  if api then return api end
+  api = _G['CleanUp' .. kind]
+  if api then return api end
+  return _G['BlizzSort' .. kind]
+end
+
 ---@class BoSCapabilities
 local caps = {
   isForever = isCamelot,
@@ -25,6 +36,10 @@ local caps = {
   hasWarbank = C_Warbank ~= nil,
   hasReagentBank = has(Enum, 'BagIndex') and Enum.BagIndex.ReagentBag ~= nil,
   hasBlizzSort = BlizzSortBags ~= nil,
+  cleanupBags = cleanupAPI('Bags'),
+  cleanupBankBags = cleanupAPI('BankBags'),
+  sortBags = C_Container and C_Container.SortBags,
+  sortBankBags = C_Container and C_Container.SortBankBags,
   hasContainerQuestInfo = has(C_Container, 'GetContainerItemQuestInfo'),
   hasModernMoney = GetCoinTextureString ~= nil,
   hasAsyncItemFetch = has(C_Item, 'RequestLoadItemDataByID'),
@@ -56,6 +71,15 @@ function client.has(key)
   return caps[key] == true
 end
 
+--- Re-evaluate capabilities that depend on C_Container. Called by the headless test harness
+--- after it builds its C_Container stub (modules load before the stub exists).
+function client.refreshCaps()
+  caps.cleanupBags = cleanupAPI('Bags')
+  caps.cleanupBankBags = cleanupAPI('BankBags')
+  caps.sortBags = C_Container and C_Container.SortBags
+  caps.sortBankBags = C_Container and C_Container.SortBankBags
+end
+
 --- Facts that need a player to exist. Called at PLAYER_LOGIN, printed by `/bos`
 --- (docs/06 M0: this dump is the Forever fact verification tool).
 ---@return string[]
@@ -74,6 +98,8 @@ function client.Probe()
     'itemButtonType', 'hasWarbank', 'hasReagentBank', 'hasBlizzSort', 'hasContainerQuestInfo',
     'hasModernMoney', 'hasAsyncItemFetch', 'hasSearchMatcher', 'hasSearchMatcherContainer',
     'hasIconPicker', 'hasEditMode', 'hasSettingsAPI',
+    'cleanupBags', 'cleanupBankBags',
+    'sortBags', 'sortBankBags',
   }) do
     line('%s=%s%s', key, tostring(caps[key]), ASSUMED[key] and ' (assumed)' or '')
   end

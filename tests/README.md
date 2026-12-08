@@ -12,4 +12,4 @@ Headless only. `tests/` is **not in the TOC**, so the addon loads none of it (FR
 CI runs it on every push (`.github/workflows/check.yml`).
 
 This harness proves the classifier. It proves nothing about the Forever API surface — the
-in-game checklist in `docs/06` and the spike issues are what do that (agents.md hard rule 1).
+in-game checklist in `tests/CHECKLIST.md` and the spike issues are what do that (agents.md hard rule 1).

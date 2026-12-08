@@ -138,7 +138,7 @@ Measured against Baggins as it exists today:
 3. No config action requires knowing a term we invented. If the UI says "section", the UI also
    shows what a section is the first time you can change one.
 4. `docs/02-requirements.md` Must items all have a passing in-game checklist entry in
-   `docs/06-milestones.md`.
+   `tests/CHECKLIST.md` and the GitHub milestone.
 5. Config changes are visible in the bags in < 250 ms for a full backpack (measured, not hoped).
 6. A Baggins-scale layout — dozens of categories, a few hundred rules, ~12 windows with a mirrored
    bank half (`docs/01`) — can be rebuilt here without ever opening a settings window.

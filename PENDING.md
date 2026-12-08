@@ -31,12 +31,12 @@ sheet prints). Then: `/reload` → `/bos test <id>` → follow the sheet → `/r
 ## What the closed spikes left recorded (not open, not forgotten)
 
 - **AC-26's two halves were never exercised** — a one-rule edit measured as a `/bos perf` delta, and a genuinely
-  never-seen looted item. They are **M3 exit criteria** (`docs/06`), where rules exist to edit.
+  never-seen looted item. They are **M3 exit criteria** (the GitHub M3 milestone), where rules exist to edit.
 - **`FR-100`'s stated inventory condition (≥ 100 slots, ≥ 60 distinct items) has never been met here** — 31 items in 60
   bag slots. Refresh cost is recorded (1.14 ms/refresh on build 70888, 2.20 ms on 70450); the budget is not tested at
   size. Needs a character with more bags and more loot.
 - **An empty blocked-action log is not proof of no taint** — no positive control exists, and the two obvious ways to
-  stage one are blocked by our own rules (`docs/06` §Standing test discipline, `references/taint-and-secure.md`).
+  stage one are blocked by our own rules (`tests/CHECKLIST.md` standing discipline, `references/taint-and-secure.md`).
 - **`FR-4`'s "read-only display in combat" is descriptive, not enforced**: our buttons run Blizzard's own handler and the
   client engaged with an in-combat drag without refusing it. Enforcing it would be a story issue.
 - **Currency chips** need a character that carries a token; coin-on-the-bag-window is measured and shipped.

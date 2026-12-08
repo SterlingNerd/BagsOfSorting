@@ -23,7 +23,6 @@ This file is an **index and a rulebook**. It is not a fact cache — see "Where 
 | `docs/03-architecture.md` | Modules, pipeline, load order, file tree |
 | `docs/04-data-model.md` | SavedVariables schema, rule grammar, migration/export |
 | `docs/05-config-ui.md` | The differentiator: config UX design |
-| `docs/06-milestones.md` | M0→M7 plan with exit criteria + in-game test checklists |
 | `docs/07-open-questions.md` | Open decisions, each with a recommendation |
 | `docs/08-window-behavior.md` | What our windows do on the live client: placement, suppression, chrome, money bar, item state |
 | `docs/09-section-config.md` | Section category bindings: token/pill editor, wildcards, `!` excludes, section binding language |
@@ -43,7 +42,7 @@ If a task contradicts `docs/02-requirements.md` or `docs/05-config-ui.md`, stop 
 | What our windows and UI do, and the rules we chose | `docs/08-window-behavior.md`, `docs/05-config-ui.md` |
 | Whether a feature is in scope, and why | `docs/00-vision-and-scope.md`, `docs/07-open-questions.md` |
 | A raw in-game capture, dated | the GitHub issue, as a comment |
-| A milestone's status | `docs/06-milestones.md`, and only at a milestone boundary |
+| A milestone's status and build order | the GitHub milestones (M0–M7 + Post-1.0), issue assignment and description — updated only at a milestone boundary |
 
 **This is the anti-bloat rule.** A client fact that lands here is a fact nobody will find again: the
 skill is what the next addon in this workspace reads, and `docs/` is what this project reads.
@@ -114,10 +113,9 @@ skill is what the next addon in this workspace reads, and `docs/` is what this p
   source. Do not hand-write other locales at spec/prototype phase.
 - **No new dependencies** without a `docs/07` entry. v1 target dependency set is **zero vendored
   libraries** (`docs/03` §Dependencies, `docs/07` Q2).
-- **Milestone docs are planning documents.** `docs/06` changes when a milestone changes, not when a story
-  inside one closes. A deliverable stays written as the plan wrote it; the verdict from its run goes to
-  the reference file or `docs/` row that owns it, plus the issue. Only a milestone's own `Status:` line
-  moves, and only at a milestone boundary.
+- **Milestones live on GitHub.** The milestone description changes when a milestone changes, not when a
+  story inside one closes. A deliverable stays written as the milestone wrote it; the verdict from its
+  run goes to the reference file or `docs/` row that owns it, plus the issue.
 
 ## Repo boundary
 

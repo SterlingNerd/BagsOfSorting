@@ -1,7 +1,7 @@
 # Simple category editor — spec (M3 slice, step 1)
 
 A small, deliberately limited step toward the full M3 category editor
-(`docs/06-milestones.md` M3). It exposes the `itemIDs` list on manual
+(the GitHub M3 milestone). It exposes the `itemIDs` list on manual
 categories through two UI entry points:
 
 1. A **Category Editor dialog** opened from the bag-window context menu

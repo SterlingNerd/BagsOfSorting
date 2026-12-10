@@ -11,7 +11,7 @@ that is this project's reason to exist is still spec. Start with
 [`docs/00-vision-and-scope.md`](docs/00-vision-and-scope.md), review
 [`docs/02-requirements.md`](docs/02-requirements.md) and
 [`docs/05-config-ui.md`](docs/05-config-ui.md) (the two docs that decide whether this is worth
-building), then [`docs/06-milestones.md`](docs/06-milestones.md) for the build order.
+building), then the [GitHub milestones](https://github.com/SterlingNerd/BagsOfSorting/milestones) for the build order.
 
 ### What exists today
 
@@ -109,12 +109,12 @@ addon you run works on our bags too (`docs/07` Q16).
 | [03 architecture](docs/03-architecture.md) | modules, pipeline, file tree, load order |
 | [04 data model](docs/04-data-model.md) | SavedVariables schema, rule grammar, export format |
 | [05 config UI](docs/05-config-ui.md) | the actual UX design — the reason this project exists |
-| [06 milestones](docs/06-milestones.md) | build order, exit criteria, in-game test checklists |
 | [07 open questions](docs/07-open-questions.md) | the decisions, each with a recommendation or a decision |
 
-Open work lives in **[GitHub issues](https://github.com/SterlingNerd/BagsOfSorting/issues)**, not in a
-docs file: eight `spike` issues hold the runnable `/script` checks that must be answered before the code
-that depends on them is written (`docs/07` Q21).
+Open work lives in **[GitHub issues](https://github.com/SterlingNerd/BagsOfSorting/issues)** and
+**[GitHub milestones](https://github.com/SterlingNerd/BagsOfSorting/milestones)**, not in a docs file:
+`spike` issues hold the runnable `/script` checks that must be answered before the code that depends
+on them is written (`docs/07` Q21).
 
 ## License
 

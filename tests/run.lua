@@ -4,7 +4,7 @@
 -- Phases 1-7 are pure functions over data and never touch a frame (docs/03), so harvest,
 -- enrich, classify, assign, sort and flow can be run off the client against a stubbed
 -- container API. This proves the classifier and the pipeline wiring. It proves nothing about
--- the Forever API surface — the in-game checklist in docs/06 and the spike issues do that
+-- the Forever API surface — the in-game checklist in tests/CHECKLIST.md and the spike issues do that
 -- (agents.md hard rule 1).
 
 -- The harness runs on the client's Lua 5.1 (CI installs lua5.1); a dev machine on a newer Lua gets

@@ -10,8 +10,8 @@ and deleting the entry — is the `bos-test-capture` skill.
 
 What stays here is the standing acceptance checklist: milestone acceptance criteria, and what those
 runs found. A client fact goes to the `wow-forever-api` reference that owns it; a decision about our own
-windows goes to `docs/08-window-behavior.md`; `docs/06` moves only at a milestone boundary (standing
-discipline #3). The raw capture goes to the issue as a dated comment. `agents.md` is the index, not the
+windows goes to `docs/08-window-behavior.md`; the GitHub milestone description moves only at a
+milestone boundary (standing discipline #3). The raw capture goes to the issue as a dated comment. `agents.md` is the index, not the
 destination.
 
 `/script` is gated on Forever: expect the one-time dangerous-scripts popup the first time. A test step
@@ -309,9 +309,9 @@ Note when reading the output: **a hide runs no refresh** (`windows.HideAll()` re
 1. Run `/bos test clock`. It first measures the clock (1e6 Lua iterations) and then runs the pipeline many times across frames.
    If the clock line reports `0`, `GetTime` is frame-quantized on this client — measured 2026-10-17 — which is why `/bos perf` prints `timings: unmeasurable in one frame` instead of per-phase numbers (issue #20). The `bench:` line is the timing that gets recorded.
 2. Run `/bos perf` five times for the pool and cache numbers.
-3. Paste the clock line, the `bench:` line and the five `/bos perf` lines into the M1 entry in `docs/06` with the date and patch.
+3. Paste the clock line, the `bench:` line and the five `/bos perf` lines into the M1 milestone entry on GitHub with the date and patch.
 
-**Expected:** five recorded lines in `docs/06`. No pass/fail — if any phase is over the `FR-100` budget by more than 3×, that triggers the re-plan in `docs/06` §What would make us stop.
+**Expected:** five recorded lines on the M1 milestone. No pass/fail — if any phase is over the `FR-100` budget by more than 3×, that triggers a re-plan: revisit the pipeline model in `docs/03` before writing more UI.
 
 ### Manual test: an item the client has never seen (AC-103, FR-103)
 
@@ -344,7 +344,7 @@ Note when reading the output: **a hide runs no refresh** (`windows.HideAll()` re
 
 **Expected:** help lists `perf`, `refresh`, `show|hide`, `debug`, `help` and no `selftest` line; `/bos selftest` falls through to the capability dump rather than running assertions; no `SelfTest` error on login.
 
-### Manual test: hostile pass (docs/06 standing discipline #5)
+### Manual test: hostile pass (standing discipline #5)
 
 **Precondition:** full inventory, windows open.
 

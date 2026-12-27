@@ -173,9 +173,11 @@ function pipeline.Assign(placements)
       }
 
       -- Equipment windows (w11 backpack, w12 bank): dynamically create one section per equipment set category
+      -- and keep any custom sections the player added to the Equipment window (issue #104). Writing
+      -- per-set sections back into config.sections would overwrite the profile's own saved section
+      -- list, so they live only in this pass. Custom sections claim through the normal category/
+      -- direct-item path, not the equipment-set path.
       local isEquipmentWindow = config.id == 'w11' or config.id == 'w12'
-      -- The per-set sections are built fresh every refresh and live only in this pass. Writing them
-      -- back into config.sections would overwrite the window's own saved section list in the profile.
       local sectionConfigs = config.sections or {}
       if isEquipmentWindow then
         local cats = db.Categories()
@@ -186,16 +188,47 @@ function pipeline.Assign(placements)
           end
         end
         table.sort(equipmentCats, function(a, b) return a.name < b.name end)
-        sectionConfigs = {}
-        for i, ec in ipairs(equipmentCats) do
-          local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
-          sectionConfigs[#sectionConfigs + 1] = {
-            id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
-            name = setName,
-            categories = { ec.name },
-            collapsed = false,
-          }
+
+        local expanded = {}
+        for _, sc in ipairs(sectionConfigs) do
+          local wildcard, custom = false, {}
+          for _, binding in ipairs(sc.categories or {}) do
+            if binding == 'Equipment.*' or binding == 'Equipment.' then
+              wildcard = true
+            else
+              custom[#custom + 1] = binding
+            end
+          end
+          if wildcard then
+            for i, ec in ipairs(equipmentCats) do
+              local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
+              expanded[#expanded + 1] = {
+                id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
+                name = setName,
+                categories = { ec.name },
+                collapsed = false,
+                _equipmentWindow = true,
+              }
+            end
+          end
+          -- A custom category or direct item IDs the player added to the Equipment section survive
+          -- as their own section instead of being discarded with the wildcard (issue #104).
+          if #custom > 0 or (sc.items and #sc.items > 0) then
+            expanded[#expanded + 1] = {
+              id = sc.id, name = sc.name,
+              categories = custom, items = sc.items,
+              collapsed = sc.collapsed, duplicate = sc.duplicate, priority = sc.priority,
+              _equipmentWindow = false,
+            }
+          elseif not wildcard then
+            expanded[#expanded + 1] = {
+              id = sc.id, name = sc.name, categories = sc.categories, items = sc.items,
+              collapsed = sc.collapsed, duplicate = sc.duplicate, priority = sc.priority,
+              _equipmentWindow = true,
+            }
+          end
         end
+        sectionConfigs = expanded
       end
 
       -- For equipment windows: pre-collect equipment items so they appear in all matching sets
@@ -234,8 +267,10 @@ function pipeline.Assign(placements)
           local section = { id = sectionConfig.id, name = sectionConfig.name, categories = includes, excludes = excludes, items = {}, itemIDSet = itemIDSet, collapsed = sectionConfig.collapsed or false, priority = sectionConfig.priority or 0, duplicate = sectionConfig.duplicate }
           window.sections[#window.sections + 1] = section
           allSections[#allSections + 1] = {
+            -- Custom sections in an equipment window claim via the normal category/direct-item path
+            -- (issue #104); per-set sections keep the equipment-set path.
             section = section, names = effective, excludes = excludesSet, isBank = isBank,
-            isEquipmentWindow = isEquipmentWindow,
+            isEquipmentWindow = isEquipmentWindow and (sectionConfig._equipmentWindow ~= false),
             equipmentItemSets = equipmentItemSets,
             priority = section.priority,
             windowOrder = #models,

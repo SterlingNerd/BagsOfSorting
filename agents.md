@@ -5,8 +5,8 @@ with a configuration model and UI that a human can actually use.
 
 **Current phase: prototype (M0 + M1 done, M2 in progress).** The pipeline, the rule grammar, five
 rendered windows (`Backpack`, `Quests`, `Consumables`, `Tradeskills`, `Tools`) and the `FR-41` placement
-rule exist. The configuration UI does not. `docs/` is the source of truth for what to build; change the
-spec there before changing direction in code.
+rule exist. The configuration UI does not. Tasks, feature requests and requirements live as GitHub
+issues; `/docs` reflects what is currently built and shipped, not future plans.
 
 This file is an **index and a rulebook**. It is not a fact cache — see "Where an answer lives" below.
 
@@ -19,7 +19,7 @@ This file is an **index and a rulebook**. It is not a fact cache — see "Where 
 | `readme.md` | Human-facing pitch + status |
 | `docs/00-vision-and-scope.md` | Problem statement, design thesis, in/out of scope |
 | `docs/01-reference-analysis.md` | Feature inventory of Baggins + BetterBags, steal/adapt/skip, and what a real heavy config looks like |
-| `docs/02-requirements.md` | Numbered FR/NFR with MoSCoW priority + acceptance criteria |
+| `docs/02-requirements.md` | Accepted FRs/NFRs with MoSCoW priority and acceptance criteria (spec of record); new tasks and requirements go to GitHub issues |
 | `docs/03-architecture.md` | Modules, pipeline, load order, file tree |
 | `docs/04-data-model.md` | SavedVariables schema, rule grammar, migration/export |
 | `docs/05-config-ui.md` | The differentiator: config UX design |
@@ -29,7 +29,7 @@ This file is an **index and a rulebook**. It is not a fact cache — see "Where 
 | `docs/09-section-config.md` | Section category bindings: token/pill editor, wildcards, `!` excludes, section binding language |
 | `tests/CHECKLIST.md` | Standing in-game acceptance checklist |
 
-If a task contradicts `docs/02-requirements.md` or `docs/05-config-ui.md`, stop and ask.
+If a task contradicts an open GitHub issue or `docs/05-config-ui.md`, stop and ask.
 
 ---
 
@@ -42,6 +42,7 @@ If a task contradicts `docs/02-requirements.md` or `docs/05-config-ui.md`, stop 
 | Combat lockdown, secure buttons, taint, deferred init, and reading a live protected-action error | `references/taint-and-secure.md` for the mechanism, the `debugging-wow-addons` skill for the diagnosis path (hard rule 2) |
 | What our windows and UI do, and the rules we chose | `docs/08-window-behavior.md`, `docs/05-config-ui.md` |
 | Whether a feature is in scope, and why | `docs/00-vision-and-scope.md`, `docs/07-open-questions.md` |
+| Feature requests, tasks, and requirements | GitHub issues (worktrees named `BagsOfSorting-<issue>`) |
 | A raw in-game capture, dated | the GitHub issue, as a comment |
 | A milestone's status | `docs/06-milestones.md`, and only at a milestone boundary |
 

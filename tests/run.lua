@@ -1823,6 +1823,119 @@ testEquipmentMultiCategory()
 
 --- scanTooltipForEquipmentSets works with just a link (equipSlot not required).
 --- enrich runs after the initial equipment.Refresh(), so bag items have no
+--- Issue #104: a custom category (or direct item IDs) added to the Equipment section survives
+--- the Equipment.* wildcard expansion instead of being discarded on refresh.
+local function testIssue104CustomCategory()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+
+  -- A manual category the player adds to the Equipment section.
+  db.Categories()['BoS.Test.Misc'] = {
+    kind = 'manual', enabled = true, itemIDs = { [1006] = true },
+  }
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local orig = eqWindow.sections
+  eqWindow.sections = {
+    { id = 's29', name = 'Equipment', categories = { 'Equipment.*', 'BoS.Test.Misc' },
+      collapsed = false, priority = 5 },
+  }
+
+  pipeline.Refresh('equipment-issue104')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  check('Equipment window keeps its custom section', #equipment.sections, 1)
+  local custom = sectionIn(equipment, 'Equipment')
+  check('custom section binds the added category', table.concat(custom and custom.categories or {}, ','),
+    'BoS.Test.Misc')
+  check('custom section holds the bound item', countSection(equipment, 'Equipment'), 1)
+
+  eqWindow.sections = orig
+  db.Categories()['BoS.Test.Misc'] = nil
+  pipeline.Refresh('equipment-issue104-cleanup')
+end
+testIssue104CustomCategory()
+
+--- Issue #104, part 2: the per-set expansion always runs (issue #57 behavior), a saved section
+--- binding an existing Equipment category does not duplicate it, a direct item ID survives as its
+--- own section, and a `!` exclude drops that set from the expansion.
+local function testIssue104SetSections()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+
+  -- Two equipment-set categories, each holding one bagged item (2901 Mining Pick, 6948 Hearthstone).
+  db.Categories()['Equipment.A'] = { kind = 'manual', enabled = true, itemIDs = { [2901] = true } }
+  db.Categories()['Equipment.B'] = { kind = 'manual', enabled = true, itemIDs = { [6948] = true } }
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local orig = eqWindow.sections
+
+  -- A saved profile shape: an explicit per-set binding plus a direct item ID.
+  eqWindow.sections = {
+    { id = 's29', name = 'Equipment', categories = { 'Equipment.A' }, collapsed = false },
+    { id = 's30', name = 'Extras', categories = {}, items = { 2578 }, priority = 5, collapsed = false },
+  }
+
+  pipeline.Refresh('equipment-issue104-sets')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  check('both equipment sets expand into sections', #equipment.sections, 3)
+  check('set A holds its bagged item', countSection(equipment, 'A'), 1)
+  check('set B holds its bagged item', countSection(equipment, 'B'), 1)
+  check('a direct item ID survives as its own section', countSection(equipment, 'Extras'), 1)
+
+  -- An exclude names a set: it drops out of the expansion.
+  eqWindow.sections = {
+    { id = 's29', name = 'Equipment', categories = { 'Equipment.*', '!Equipment.B' }, collapsed = false },
+  }
+  pipeline.Refresh('equipment-issue104-exclude')
+  equipment = windowIn(pipeline.Model(), 'Equipment')
+  check('an excluded set drops out', sectionIn(equipment, 'B'), nil)
+  check('the other set still draws', countSection(equipment, 'A'), 1)
+
+  eqWindow.sections = orig
+  db.Categories()['Equipment.A'] = nil
+  db.Categories()['Equipment.B'] = nil
+  pipeline.Refresh('equipment-issue104-cleanup2')
+end
+testIssue104SetSections()
+
+--- Issue #104 duplicate flag: equipment set sections get duplicate = true (intentional
+--- duplication for gear sets), other sections stay duplicate = false and never claim an
+--- item another section already placed.
+local function testIssue104Duplicate()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+
+  -- 1003 (Frayed Vestments) is excluded from Armor by a rule, so no default section
+  -- claims it — clean item for testing duplicate behaviour.
+  db.Categories()['Equipment.A'] = { kind = 'manual', enabled = true, itemIDs = { [1003] = true } }
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local origEq = eqWindow.sections
+  eqWindow.sections = {
+    { id = 's29', name = 'A', categories = { 'Equipment.A' }, collapsed = false },
+  }
+
+  pipeline.Refresh('equipment-issue104-dup')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  local aSection = sectionIn(equipment, 'A')
+  check('equipment section has duplicate enabled', aSection and aSection.duplicate, true)
+  check('equipment section holds its item', countSection(equipment, 'A'), 1)
+
+  eqWindow.sections = origEq
+  db.Categories()['Equipment.A'] = nil
+  pipeline.Refresh('equipment-issue104-cleanup3')
+end
+testIssue104Duplicate()
+
 --- equipSlot at that point.
 local function testTooltipScanWithoutEquipSlot()
   local equipment = addon.modules['Equipment']

@@ -172,10 +172,12 @@ function pipeline.Assign(placements)
         showSearch = config.kind == 'backpack' and config.name == 'Backpack',
       }
 
-      -- Equipment windows (w11 backpack, w12 bank): dynamically create one section per equipment set category
+      -- Equipment windows (w11 backpack, w12 bank): one section per equipment set, always
+      -- (issue #57), plus any custom section the player saved on the window (issue #104).
+      -- Per-set sections live only in this pass; writing them back would overwrite the profile's
+      -- own saved section list. Custom sections claim through the normal category/direct-item
+      -- path, not the equipment-set path.
       local isEquipmentWindow = config.id == 'w11' or config.id == 'w12'
-      -- The per-set sections are built fresh every refresh and live only in this pass. Writing them
-      -- back into config.sections would overwrite the window's own saved section list in the profile.
       local sectionConfigs = config.sections or {}
       if isEquipmentWindow then
         local cats = db.Categories()
@@ -186,16 +188,74 @@ function pipeline.Assign(placements)
           end
         end
         table.sort(equipmentCats, function(a, b) return a.name < b.name end)
-        sectionConfigs = {}
-        for i, ec in ipairs(equipmentCats) do
-          local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
-          sectionConfigs[#sectionConfigs + 1] = {
-            id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
-            name = setName,
-            categories = { ec.name },
-            collapsed = false,
-          }
+
+        -- A saved section's `!` excludes name real categories; those sets drop out of the
+        -- per-set expansion instead of being silently ignored.
+        local excludedSets = {}
+        for _, sc in ipairs(sectionConfigs) do
+          for _, binding in ipairs(sc.categories or {}) do
+            if binding:sub(1, 1) == '!' and cats[binding:sub(2)] then
+              excludedSets[binding:sub(2)] = true
+            end
+          end
         end
+
+        -- Saved per-set sections keyed by the Equipment.* category they bind, so a player's
+        -- saved priority/collapsed on a per-set section survives the expansion.
+        local savedByCat = {}
+        for _, sc in ipairs(sectionConfigs) do
+          for _, binding in ipairs(sc.categories or {}) do
+            local pat = binding:sub(1, 1) == '!' and binding:sub(2) or binding
+            if cats[pat] and pat:match('^Equipment%.') then
+              savedByCat[pat] = sc
+            end
+          end
+        end
+
+        local expanded = {}
+        for _, ec in ipairs(equipmentCats) do
+          if not excludedSets[ec.name] then
+            local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
+            local saved = savedByCat[ec.name]
+            expanded[#expanded + 1] = {
+              id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
+              name = setName,
+              categories = { ec.name },
+              collapsed = saved and saved.collapsed or false,
+              priority = saved and saved.priority or 0,
+              -- Issue #104 user ask: gear-set sections may draw an item another section
+              -- already placed (intentional duplication for gear sets); other sections
+              -- must not.
+              duplicate = true,
+              _equipmentWindow = true,
+            }
+          end
+        end
+        -- A saved section whose bindings the per-set expansion does not already cover survives as
+        -- its own section (issue #104). Bindings to an existing Equipment.* category, and the
+        -- Equipment group wildcards, are covered by the expansion above; anything else — a custom
+        -- category, another wildcard, a direct item ID — becomes a custom section.
+        for _, sc in ipairs(sectionConfigs) do
+          local custom = {}
+          for _, binding in ipairs(sc.categories or {}) do
+            local pat = binding:sub(1, 1) == '!' and binding:sub(2) or binding
+            local wildcard = pat:sub(-1) == '*' or pat:sub(-1) == '.'
+            local covered = (wildcard and pat:sub(1, -2) == 'Equipment')
+              or (cats[pat] ~= nil and pat:match('^Equipment%.') ~= nil)
+            if not covered and binding:sub(1, 1) ~= '!' then
+              custom[#custom + 1] = binding
+            end
+          end
+          if #custom > 0 or (sc.items and #sc.items > 0) then
+            expanded[#expanded + 1] = {
+              id = sc.id, name = sc.name,
+              categories = custom, items = sc.items,
+              collapsed = sc.collapsed, duplicate = sc.duplicate, priority = sc.priority,
+              _equipmentWindow = false,
+            }
+          end
+        end
+        sectionConfigs = expanded
       end
 
       -- For equipment windows: pre-collect equipment items so they appear in all matching sets
@@ -234,8 +294,10 @@ function pipeline.Assign(placements)
           local section = { id = sectionConfig.id, name = sectionConfig.name, categories = includes, excludes = excludes, items = {}, itemIDSet = itemIDSet, collapsed = sectionConfig.collapsed or false, priority = sectionConfig.priority or 0, duplicate = sectionConfig.duplicate }
           window.sections[#window.sections + 1] = section
           allSections[#allSections + 1] = {
+            -- Custom sections in an equipment window claim via the normal category/direct-item path
+            -- (issue #104); per-set sections keep the equipment-set path.
             section = section, names = effective, excludes = excludesSet, isBank = isBank,
-            isEquipmentWindow = isEquipmentWindow,
+            isEquipmentWindow = isEquipmentWindow and (sectionConfig._equipmentWindow ~= false),
             equipmentItemSets = equipmentItemSets,
             priority = section.priority,
             windowOrder = #models,
@@ -269,8 +331,10 @@ function pipeline.Assign(placements)
   for _, entry in ipairs(allSections) do
     local section = entry.section
     if entry.isEquipmentWindow then
-      -- Claim items whose equipment set is one this section binds (a wildcard
-      -- binding like `Equipment.*` expands to every equipment category).
+      -- Claim items whose equipment set is one this section binds.
+      -- Respects duplicate like the non-equipment path: a duplicate section may claim an
+      -- item another section already placed (intentional duplication for gear sets); a
+      -- non-duplicate section never claims an item already placed.
       for item, sets in pairs(entry.equipmentItemSets) do
         local bound = false
         for _, s in ipairs(sets) do
@@ -280,8 +344,12 @@ function pipeline.Assign(placements)
           if bound then break end
         end
         if bound then
-          section.items[#section.items + 1] = item
-          placedByNonDuplicate[item] = true
+          if not placedByNonDuplicate[item] or entry.section.duplicate then
+            section.items[#section.items + 1] = item
+            if not entry.section.duplicate then
+              placedByNonDuplicate[item] = true
+            end
+          end
         end
       end
     else

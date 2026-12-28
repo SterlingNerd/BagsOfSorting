@@ -44,7 +44,7 @@ Everything the user can configure, and where it lives:
 | a category's item ID list | category editor → *Item IDs* → paste box (§Screen 3) | no |
 | priority, duplicate | section editor modal | no |
 | disable, affinity | category editor modal | no |
-| add one item to / remove one item from a category | drag onto a section header; Ctrl+right-click an item → *Exclude from category* | no |
+| add one item to / remove one item from a category | Ctrl+right-click an item → *Add to Category* / *Remove from Category*; the category editor lists manual categories (§Screen 3) | no |
 | keybinds | the client's own Key Bindings panel (our frames are registered there) | no |
 | bulk sell / deposit / move-to-window | section header context menu | no |
 | empty a physical bag, vanilla↔sorting toggle | the bag bar and the vanilla-bags view | no |
@@ -165,9 +165,11 @@ not IDs are dropped with a reason. The whole paste is one command → one Undo.
 `✎` on a header opens the section binding editor (spec: docs/09-section-config.md). A section binds a
 list of categories through a textbox with pills: type a binding (`Consumables`, `Consumables.*`,
 `!Consumables.Potions`), confirm with Enter and it becomes a green-tint include pill or a red-tint
-exclude pill. A side list shows every category; drag a row into the section (or click it) to add an
-include. Right-click a pill for Include / Exclude / Remove. Name, collapse and hidden stay in the
-same modal as before.
+exclude pill; type or drag an item ID and it becomes a blue-tint direct-bind entry. A side list shows
+every category; clicking a row puts its name in the add textbox. Right-click a bound entry for Remove.
+The modal also carries the section name, a priority slider and an allow-duplicates toggle, plus Delete.
+Adding a section from a header or window menu opens this editor on the new, unbound placeholder —
+a section with no bindings draws nothing until bound (issue #105).
 
 - **`*` binds a whole group** (FR-11b): `Consumables.*` pulls in every category under that dotted
   prefix — `.Food`, `.Water` — so adding a child category needs no re-binding. Resolved at classify

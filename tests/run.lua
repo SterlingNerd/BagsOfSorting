@@ -140,6 +140,9 @@ local ORDER = {
   'data/sort.lua',
   'data/equipment.lua',
   'data/pipeline.lua',
+  -- editmodals.lua is frame-free at load and AddSection* only mutates config, so the issue #105
+  -- creation fix is covered here; the modal itself stays client-side (docs/03 phases 1-7).
+  'frames/editmodals.lua',
   'layout/flow.lua',
   'layout/anchors.lua',
   'config/keybinds.lua',
@@ -1667,6 +1670,55 @@ local function testCatchallArrayOrder()
 end
 
 testCatchallArrayOrder()
+
+--- Issue #105: section creation stops forcing a binding the editor UI forbids. The states that
+--- follow are what the pipeline must treat correctly: a zero-binding section is a hidden
+--- placeholder that claims nothing, and an items-only section draws and claims its bound item
+--- through the direct-item path.
+local function testSectionCreation()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+  local editModals = addon.modules['EditModals']
+
+  local window = windowIn(db.Windows(), 'Backpack')
+  local before = #window.sections
+  local newSection = editModals.AddSectionBelow({ id = window.sections[1].id }, window)
+  check('AddSectionBelow inserts below the named section', #window.sections, before + 1)
+  check('and places the new section directly below it', window.sections[2].id, newSection.id)
+  check('a created section carries no category binding', #newSection.categories, 0)
+  check('and no item binding', #newSection.items, 0)
+
+  local backpack = windowIn(pipeline.Model(), 'Backpack')
+  check('a zero-binding section claims nothing', countSection(backpack, 'New Section'), 0)
+  check('and stays out of the model while it holds nothing', sectionIn(backpack, 'New Section'), nil)
+  local catchall = countSection(backpack, 'Everything else')
+  check('the catch-all keeps every unmatched item', catchall, 3)
+
+  -- Items-only is a first-class state: the editor saves it, the direct-item path claims the item,
+  -- ahead of the phase-B catch-all.
+  table.insert(window.sections, { id = 's_items_only', name = 'Bound items', categories = {}, items = { 1002 }, collapsed = false, priority = 0 })
+  pipeline.Refresh('items-only')
+  local models = pipeline.Model()
+  backpack = windowIn(models, 'Backpack')
+  check('an items-only section draws its bound item', countSection(backpack, 'Bound items'), 1)
+  check('the direct-item path claims it before the catch-all', placeIn(models, 1002), 'Backpack/Bound items')
+  check('and the catch-all loses it', countSection(backpack, 'Everything else'), catchall - 1)
+
+  table.remove(window.sections)
+  table.remove(window.sections)
+  pipeline.Refresh('section-cleanup')
+
+  local quests = windowIn(db.Windows(), 'Quests')
+  local beforeQ = #quests.sections
+  local appended = editModals.AddSectionToWindow(quests)
+  check('AddSectionToWindow appends to the window', #quests.sections, beforeQ + 1)
+  check('the appended section sits last', quests.sections[beforeQ + 1].id, appended.id)
+  check('and carries no bindings either', #appended.categories, 0)
+  table.remove(quests.sections)
+  pipeline.Refresh('section-cleanup-2')
+end
+
+testSectionCreation()
 
 --- Safety valve: when Unmatched Items is bound to no section, unmatched items still land in
 --- the last backpack section instead of vanishing off the windows entirely.

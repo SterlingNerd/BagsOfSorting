@@ -114,7 +114,7 @@ step — consistent with “structural edits commit the moment they are made”
 ## UI 2 — Item menu options
 
 In `ShowItemMenu` (`frames/item.lua`), after the existing disabled
-placeholders (`Move to section…`, `Ignore this item`, `Clear ignore`),
+placeholders (`Ignore this item`, `Clear ignore`),
 add:
 
 ```

@@ -557,9 +557,11 @@ function OpenWindowEditModal(windowConfig)
   editModals.OpenWindowEdit(windowConfig)
 end
 
--- Add a new section to the window
+-- Add a new section to the window, then open its editor: the section is an unbound placeholder
+-- (hidden until it holds items), so adding it opens the editor to bind it (#105).
 function AddSectionToWindow(windowConfig)
-  editModals.AddSectionToWindow(windowConfig)
+  local newSection = editModals.AddSectionToWindow(windowConfig)
+  editModals.OpenSectionEdit(newSection, windowConfig)
 end
 
 return windows

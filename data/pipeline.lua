@@ -136,9 +136,12 @@ end
 --- Phase 4: category -> section -> window, applying the duplicate policy (FR-15).
 --- An item is drawn once unless its owning category opted into duplication.
 ---@param placements table<string, BoSItem[]>
+---@param items BoSItem[]? The harvested records classify placed. The direct-item path must mark
+---these same records in placedByNonDuplicate — a fresh harvest.Items() call rebuilds the records,
+---and the phase-B catch-all would then draw a bound item a second time (issue #105).
 ---@return BoSWindowModel[] models
 ---@return table<string, boolean> visible
-function pipeline.Assign(placements)
+function pipeline.Assign(placements, items)
   -- Issue #33 / FR-50: search dims non-matches instead of hiding them (Blizzard's own UI does the
   -- same: every item stays placed, non-matches just go dim). classify already ran over every item;
   -- placements pass through untouched so the grid stays compact and no item vanishes.
@@ -384,7 +387,7 @@ function pipeline.Assign(placements)
       end
       -- Direct item bindings: item IDs bound straight to the section, not via a category.
       if next(section.itemIDSet) then
-        for _, item in ipairs(harvest.Items()) do
+        for _, item in ipairs(items or harvest.Items()) do
           if (item.containerKind == 'bank') == entry.isBank
             and not placedByNonDuplicate[item]
             and section.itemIDSet[item.itemID] then
@@ -434,9 +437,9 @@ function pipeline.Assign(placements)
     return false
   end
 
-  local function routeUnmatchedTo(fallback, items, wantBank)
+  local function routeUnmatchedTo(fallback, candidates, wantBank)
     if not fallback then return end
-    for _, item in ipairs(items) do
+    for _, item in ipairs(candidates) do
       if (item.containerKind == 'bank') == wantBank and not placedByNonDuplicate[item] then
         placedByNonDuplicate[item] = true
         fallback.items[#fallback.items + 1] = item
@@ -562,7 +565,7 @@ function pipeline.Finish(ctx, items)
   local placements = classify.Run(items, db.Categories(), sectionConsumesOwnership())
   context.MarkPhase(ctx, 'classify')
   addon:GetModule('Equipment').DistributeMultiSetItems()
-  local models, shown = pipeline.Assign(placements)
+  local models, shown = pipeline.Assign(placements, items)
   context.MarkPhase(ctx, 'assign')
   local itemSort = db.Settings().sorting.item
   local merge = db.Settings().stacking.showStacks ~= 'always'

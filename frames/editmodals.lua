@@ -447,10 +447,8 @@ refreshBoundFlow = function()
       print('|cffff0000Fix the invalid bindings above before saving.')
       return
     end
-    if #newCategories == 0 and #newItems == 0 then
-      print('|cffff00ff00BagsOfSorting|r: Section must have at least one category or item')
-      return
-    end
+    -- Zero bindings save: creation makes a placeholder section (issue #105), and Save must not
+    -- force a binding creation does not.
 
     sectionConfig.name = newName
     sectionConfig.categories = newCategories
@@ -940,14 +938,17 @@ function editModals.OpenCategoryEditor()
 end
 
 
---- Add a new section below the given one.
+--- Add a new section below the given one. The section starts unbound: a placeholder that claims
+--- nothing and stays out of the model until it holds items (issue #105). Returns the new config
+--- so the caller can open its editor.
 ---@param model BoSSectionModel
 ---@param windowConfig any
 function editModals.AddSectionBelow(model, windowConfig)
   local newSection = {
     id = 's' .. (math.random(10000, 99999)),
     name = 'New Section',
-    categories = { 'Unmatched Items' },
+    categories = {},
+    items = {},
     collapsed = false,
     priority = 0,
   }
@@ -964,15 +965,17 @@ function editModals.AddSectionBelow(model, windowConfig)
   table.insert(windowConfig.sections, insertIdx, newSection)
   db.NotifyModelChanged()
   pipeline.Refresh('add-section')
+  return newSection
 end
 
---- Add a new section to the end of the window.
+--- Add a new section to the end of the window. Unbound placeholder, as above (issue #105).
 ---@param windowConfig any
 function editModals.AddSectionToWindow(windowConfig)
   local newSection = {
     id = 's' .. (math.random(10000, 99999)),
     name = 'New Section',
-    categories = { 'Unmatched Items' },
+    categories = {},
+    items = {},
     collapsed = false,
     priority = 0,
   }
@@ -980,6 +983,7 @@ function editModals.AddSectionToWindow(windowConfig)
   table.insert(windowConfig.sections, newSection)
   db.NotifyModelChanged()
   pipeline.Refresh('add-section')
+  return newSection
 end
 
 if StaticPopupDialogs then

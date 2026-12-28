@@ -172,11 +172,11 @@ function pipeline.Assign(placements)
         showSearch = config.kind == 'backpack' and config.name == 'Backpack',
       }
 
-      -- Equipment windows (w11 backpack, w12 bank): dynamically create one section per equipment set category
-      -- and keep any custom sections the player added to the Equipment window (issue #104). Writing
-      -- per-set sections back into config.sections would overwrite the profile's own saved section
-      -- list, so they live only in this pass. Custom sections claim through the normal category/
-      -- direct-item path, not the equipment-set path.
+      -- Equipment windows (w11 backpack, w12 bank): one section per equipment set, always
+      -- (issue #57), plus any custom section the player saved on the window (issue #104).
+      -- Per-set sections live only in this pass; writing them back would overwrite the profile's
+      -- own saved section list. Custom sections claim through the normal category/direct-item
+      -- path, not the equipment-set path.
       local isEquipmentWindow = config.id == 'w11' or config.id == 'w12'
       local sectionConfigs = config.sections or {}
       if isEquipmentWindow then
@@ -189,42 +189,51 @@ function pipeline.Assign(placements)
         end
         table.sort(equipmentCats, function(a, b) return a.name < b.name end)
 
-        local expanded = {}
+        -- A saved section's `!` excludes name real categories; those sets drop out of the
+        -- per-set expansion instead of being silently ignored.
+        local excludedSets = {}
         for _, sc in ipairs(sectionConfigs) do
-          local wildcard, custom = false, {}
           for _, binding in ipairs(sc.categories or {}) do
-            if binding == 'Equipment.*' or binding == 'Equipment.' then
-              wildcard = true
-            else
+            if binding:sub(1, 1) == '!' and cats[binding:sub(2)] then
+              excludedSets[binding:sub(2)] = true
+            end
+          end
+        end
+
+        local expanded = {}
+        for _, ec in ipairs(equipmentCats) do
+          if not excludedSets[ec.name] then
+            local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
+            expanded[#expanded + 1] = {
+              id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
+              name = setName,
+              categories = { ec.name },
+              collapsed = false,
+              _equipmentWindow = true,
+            }
+          end
+        end
+        -- A saved section whose bindings the per-set expansion does not already cover survives as
+        -- its own section (issue #104). Bindings to an existing Equipment.* category, and the
+        -- Equipment group wildcards, are covered by the expansion above; anything else — a custom
+        -- category, another wildcard, a direct item ID — becomes a custom section.
+        for _, sc in ipairs(sectionConfigs) do
+          local custom = {}
+          for _, binding in ipairs(sc.categories or {}) do
+            local pat = binding:sub(1, 1) == '!' and binding:sub(2) or binding
+            local wildcard = pat:sub(-1) == '*' or pat:sub(-1) == '.'
+            local covered = (wildcard and pat:sub(1, -2) == 'Equipment')
+              or (cats[pat] ~= nil and pat:match('^Equipment%.') ~= nil)
+            if not covered and binding:sub(1, 1) ~= '!' then
               custom[#custom + 1] = binding
             end
           end
-          if wildcard then
-            for i, ec in ipairs(equipmentCats) do
-              local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
-              expanded[#expanded + 1] = {
-                id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
-                name = setName,
-                categories = { ec.name },
-                collapsed = false,
-                _equipmentWindow = true,
-              }
-            end
-          end
-          -- A custom category or direct item IDs the player added to the Equipment section survive
-          -- as their own section instead of being discarded with the wildcard (issue #104).
           if #custom > 0 or (sc.items and #sc.items > 0) then
             expanded[#expanded + 1] = {
               id = sc.id, name = sc.name,
               categories = custom, items = sc.items,
               collapsed = sc.collapsed, duplicate = sc.duplicate, priority = sc.priority,
               _equipmentWindow = false,
-            }
-          elseif not wildcard then
-            expanded[#expanded + 1] = {
-              id = sc.id, name = sc.name, categories = sc.categories, items = sc.items,
-              collapsed = sc.collapsed, duplicate = sc.duplicate, priority = sc.priority,
-              _equipmentWindow = true,
             }
           end
         end

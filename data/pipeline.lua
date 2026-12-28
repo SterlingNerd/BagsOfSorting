@@ -200,15 +200,33 @@ function pipeline.Assign(placements)
           end
         end
 
+        -- Saved per-set sections keyed by the Equipment.* category they bind, so a player's
+        -- saved priority/collapsed on a per-set section survives the expansion.
+        local savedByCat = {}
+        for _, sc in ipairs(sectionConfigs) do
+          for _, binding in ipairs(sc.categories or {}) do
+            local pat = binding:sub(1, 1) == '!' and binding:sub(2) or binding
+            if cats[pat] and pat:match('^Equipment%.') then
+              savedByCat[pat] = sc
+            end
+          end
+        end
+
         local expanded = {}
         for _, ec in ipairs(equipmentCats) do
           if not excludedSets[ec.name] then
             local setName = ec.name:match('^Equipment%.(.+)$') or ec.name
+            local saved = savedByCat[ec.name]
             expanded[#expanded + 1] = {
               id = 's_eq_' .. ec.name:gsub('[^%w]', '_'),
               name = setName,
               categories = { ec.name },
-              collapsed = false,
+              collapsed = saved and saved.collapsed or false,
+              priority = saved and saved.priority or 0,
+              -- Issue #104 user ask: gear-set sections may draw an item another section
+              -- already placed (intentional duplication for gear sets); other sections
+              -- must not.
+              duplicate = true,
               _equipmentWindow = true,
             }
           end
@@ -313,8 +331,10 @@ function pipeline.Assign(placements)
   for _, entry in ipairs(allSections) do
     local section = entry.section
     if entry.isEquipmentWindow then
-      -- Claim items whose equipment set is one this section binds (a wildcard
-      -- binding like `Equipment.*` expands to every equipment category).
+      -- Claim items whose equipment set is one this section binds.
+      -- Respects duplicate like the non-equipment path: a duplicate section may claim an
+      -- item another section already placed (intentional duplication for gear sets); a
+      -- non-duplicate section never claims an item already placed.
       for item, sets in pairs(entry.equipmentItemSets) do
         local bound = false
         for _, s in ipairs(sets) do
@@ -324,8 +344,12 @@ function pipeline.Assign(placements)
           if bound then break end
         end
         if bound then
-          section.items[#section.items + 1] = item
-          placedByNonDuplicate[item] = true
+          if not placedByNonDuplicate[item] or entry.section.duplicate then
+            section.items[#section.items + 1] = item
+            if not entry.section.duplicate then
+              placedByNonDuplicate[item] = true
+            end
+          end
         end
       end
     else

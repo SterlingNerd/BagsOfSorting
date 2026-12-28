@@ -1904,6 +1904,38 @@ local function testIssue104SetSections()
 end
 testIssue104SetSections()
 
+--- Issue #104 duplicate flag: equipment set sections get duplicate = true (intentional
+--- duplication for gear sets), other sections stay duplicate = false and never claim an
+--- item another section already placed.
+local function testIssue104Duplicate()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+
+  -- 1003 (Frayed Vestments) is excluded from Armor by a rule, so no default section
+  -- claims it — clean item for testing duplicate behaviour.
+  db.Categories()['Equipment.A'] = { kind = 'manual', enabled = true, itemIDs = { [1003] = true } }
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local origEq = eqWindow.sections
+  eqWindow.sections = {
+    { id = 's29', name = 'A', categories = { 'Equipment.A' }, collapsed = false },
+  }
+
+  pipeline.Refresh('equipment-issue104-dup')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  local aSection = sectionIn(equipment, 'A')
+  check('equipment section has duplicate enabled', aSection and aSection.duplicate, true)
+  check('equipment section holds its item', countSection(equipment, 'A'), 1)
+
+  eqWindow.sections = origEq
+  db.Categories()['Equipment.A'] = nil
+  pipeline.Refresh('equipment-issue104-cleanup3')
+end
+testIssue104Duplicate()
+
 --- equipSlot at that point.
 local function testTooltipScanWithoutEquipSlot()
   local equipment = addon.modules['Equipment']

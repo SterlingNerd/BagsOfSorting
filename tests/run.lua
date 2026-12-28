@@ -1823,6 +1823,41 @@ testEquipmentMultiCategory()
 
 --- scanTooltipForEquipmentSets works with just a link (equipSlot not required).
 --- enrich runs after the initial equipment.Refresh(), so bag items have no
+--- Issue #104: a custom category (or direct item IDs) added to the Equipment section survives
+--- the Equipment.* wildcard expansion instead of being discarded on refresh.
+local function testIssue104CustomCategory()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+
+  -- A manual category the player adds to the Equipment section.
+  db.Categories()['BoS.Test.Misc'] = {
+    kind = 'manual', enabled = true, itemIDs = { [1006] = true },
+  }
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local orig = eqWindow.sections
+  eqWindow.sections = {
+    { id = 's29', name = 'Equipment', categories = { 'Equipment.*', 'BoS.Test.Misc' },
+      collapsed = false, priority = 5 },
+  }
+
+  pipeline.Refresh('equipment-issue104')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  check('Equipment window keeps its custom section', #equipment.sections, 1)
+  local custom = sectionIn(equipment, 'Equipment')
+  check('custom section binds the added category', table.concat(custom and custom.categories or {}, ','),
+    'BoS.Test.Misc')
+  check('custom section holds the bound item', countSection(equipment, 'Equipment'), 1)
+
+  eqWindow.sections = orig
+  db.Categories()['BoS.Test.Misc'] = nil
+  pipeline.Refresh('equipment-issue104-cleanup')
+end
+testIssue104CustomCategory()
+
 --- equipSlot at that point.
 local function testTooltipScanWithoutEquipSlot()
   local equipment = addon.modules['Equipment']

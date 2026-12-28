@@ -63,7 +63,8 @@ textbox.
 `db.NotifyModelChanged()` + `pipeline.Refresh('section-edit')`. Cancel discards everything.
 Name/priority/delete behave as before. Priority slider spans the full left-column width.
 A section may save with zero bindings: section creation makes an unbound placeholder (issue #105),
-it draws nothing until bound, and Save does not force a binding.
+it draws nothing until bound — and shows as an empty header so the add is visible — and Save does
+not force a binding.
 
 ## Behavior (classify / assign)
 

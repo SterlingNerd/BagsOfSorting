@@ -167,12 +167,15 @@ function editModals.OpenSectionEdit(model, windowConfig)
   addEdit:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
   addEdit:SetScript('OnReceiveDrag', function(self)
     local kind, id = GetCursorInfo()
+    -- probe#105: temporary — removed once the drop diagnosis lands
+    local bound = false
     if kind == 'item' and id then
       self:SetText(tostring(id))
       self:ClearFocus()
-      commitAdd()
+      bound = commitAdd()
       ClearCursor()
     end
+    print('|cff00ff00BagsOfSorting|r: probe#105 drop kind=' .. tostring(kind) .. ' committed=' .. tostring(bound))
   end)
 
   commitAdd = function()

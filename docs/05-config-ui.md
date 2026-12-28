@@ -169,7 +169,8 @@ exclude pill; type or drag an item ID and it becomes a blue-tint direct-bind ent
 every category; clicking a row puts its name in the add textbox. Right-click a bound entry for Remove.
 The modal also carries the section name, a priority slider and an allow-duplicates toggle, plus Delete.
 Adding a section from a header or window menu opens this editor on the new, unbound placeholder —
-a section with no bindings draws nothing until bound (issue #105).
+a section with no bindings draws nothing until bound, and shows as an empty header so the add is
+visible (issue #105).
 
 - **`*` binds a whole group** (FR-11b): `Consumables.*` pulls in every category under that dotted
   prefix — `.Food`, `.Water` — so adding a child category needs no re-binding. Resolved at classify

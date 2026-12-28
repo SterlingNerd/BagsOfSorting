@@ -1690,7 +1690,7 @@ local function testSectionCreation()
 
   local backpack = windowIn(pipeline.Model(), 'Backpack')
   check('a zero-binding section claims nothing', countSection(backpack, 'New Section'), 0)
-  check('and stays out of the model while it holds nothing', sectionIn(backpack, 'New Section'), nil)
+  check('and shows as a placeholder header while it holds nothing', sectionIn(backpack, 'New Section') ~= nil, true)
   local catchall = countSection(backpack, 'Everything else')
   check('the catch-all keeps every unmatched item', catchall, 3)
 
@@ -1719,6 +1719,29 @@ local function testSectionCreation()
 end
 
 testSectionCreation()
+
+--- Issue #105 inside an equipment window: an unbound created section survives the per-set
+--- expansion as a visible placeholder instead of vanishing — the bogus 'Unmatched Items' binding
+--- used to be what kept it alive (#104 made the expansion drop unbound sections).
+local function testEquipmentPlaceholder()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+  local editModals = addon.modules['EditModals']
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local newSection = editModals.AddSectionToWindow(eqWindow)
+  pipeline.Refresh('equipment-placeholder')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  check('an unbound section survives the equipment expansion', sectionIn(equipment, 'New Section') ~= nil, true)
+  check('and draws nothing until bound', countSection(equipment, 'New Section'), 0)
+  table.remove(eqWindow.sections)
+  pipeline.Refresh('equipment-placeholder-cleanup')
+end
+
+testEquipmentPlaceholder()
 
 --- Safety valve: when Unmatched Items is bound to no section, unmatched items still land in
 --- the last backpack section instead of vanishing off the windows entirely.

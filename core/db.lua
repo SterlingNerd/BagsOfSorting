@@ -18,7 +18,7 @@ local client = addon:GetModule('Client')
 
 local BAG = constants.BAG_FAMILY
 
-db.CURRENT_VERSION = 10
+db.CURRENT_VERSION = 11
 
 ---@class BoSSettings
 -- Only settings something actually reads are present (FR-80: a setting with no UI home is
@@ -509,6 +509,29 @@ local MIGRATIONS = {
           window.sections[#window.sections + 1] = {
             id = sectionID, name = 'Keyring', categories = { 'Keyring' }, collapsed = false,
           }
+        end
+      end
+    end
+  end,
+
+  -- Issue #105: profiles written before the __catchall → 'Unmatched Items' rename kept the
+  -- legacy category and its section bindings. The legacy name no longer behaves as the phase-B
+  -- catch-all: classify walks it in name order (last) and its none-rule matches unmatched items,
+  -- so its section claims them in phase A — ahead of a direct-item section in a later window.
+  -- Rename the category key and every binding.
+  [11] = function(profile)
+    profile.categories = profile.categories or {}
+    local legacy = profile.categories['__catchall']
+    if legacy then
+      profile.categories['__catchall'] = nil
+      if not profile.categories['Unmatched Items'] then
+        profile.categories['Unmatched Items'] = legacy
+      end
+    end
+    for _, window in ipairs(profile.windows or {}) do
+      for _, section in ipairs(window.sections or {}) do
+        for i, binding in ipairs(section.categories or {}) do
+          if binding == '__catchall' then section.categories[i] = 'Unmatched Items' end
         end
       end
     end

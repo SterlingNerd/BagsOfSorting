@@ -1743,6 +1743,52 @@ end
 
 testEquipmentPlaceholder()
 
+--- Issue #105: a profile written before the __catchall → 'Unmatched Items' rename keeps the
+--- legacy category and its bindings unless migrated; the legacy name claims unmatched items in
+--- phase A (the legacy category sorts last and its none-rule matches), ahead of a direct-item
+--- section in a later window. Migration [11] renames the category and every binding.
+local function testCatchallMigration()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+  local harvest = addon.modules['Harvest']
+
+  local saved = BagsOfSortingDB
+  BagsOfSortingDB = {
+    version = 10,
+    profiles = {
+      Default = {
+        categories = {
+          ['__catchall'] = { kind = 'rules', enabled = true,
+            rules = { op = 'all', children = { { field = 'none', cmp = '=', value = true } } } },
+        },
+        windows = {
+          { id = 'w1', name = 'Backpack', kind = 'backpack', sections = {
+            { id = 's_legacy', name = 'Other', categories = { '__catchall' } },
+          } },
+          { id = 'w5', name = 'Tradeskills', kind = 'backpack', sections = {
+            { id = 's_misc', name = 'Misc', categories = {}, items = { 1002 } },
+          } },
+        },
+      },
+    },
+  }
+  db.Initialize()
+  harvest.Invalidate()
+  pipeline.Refresh('catchall-migration')
+
+  local categories = db.Categories()
+  check('the legacy category key is renamed', categories['__catchall'], nil)
+  check('and the section binding follows it', db.Windows()[1].sections[1].categories[1], 'Unmatched Items')
+  check('the unmatched item reaches the direct-item section', placeIn(pipeline.Model(), 1002), 'Tradeskills/Misc')
+
+  BagsOfSortingDB = saved
+  db.Initialize()
+  harvest.Invalidate()
+  pipeline.Refresh('catchall-migration-cleanup')
+end
+
+testCatchallMigration()
+
 --- Safety valve: when Unmatched Items is bound to no section, unmatched items still land in
 --- the last backpack section instead of vanishing off the windows entirely.
 local function testCatchallSafetyValve()

@@ -140,6 +140,9 @@ local ORDER = {
   'data/sort.lua',
   'data/equipment.lua',
   'data/pipeline.lua',
+  -- editmodals.lua is frame-free at load and AddSection* only mutates config, so the issue #105
+  -- creation fix is covered here; the modal itself stays client-side (docs/03 phases 1-7).
+  'frames/editmodals.lua',
   'layout/flow.lua',
   'layout/anchors.lua',
   'config/keybinds.lua',
@@ -1667,6 +1670,124 @@ local function testCatchallArrayOrder()
 end
 
 testCatchallArrayOrder()
+
+--- Issue #105: section creation stops forcing a binding the editor UI forbids. The states that
+--- follow are what the pipeline must treat correctly: a zero-binding section is a hidden
+--- placeholder that claims nothing, and an items-only section draws and claims its bound item
+--- through the direct-item path.
+local function testSectionCreation()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+  local editModals = addon.modules['EditModals']
+
+  local window = windowIn(db.Windows(), 'Backpack')
+  local before = #window.sections
+  local newSection = editModals.AddSectionBelow({ id = window.sections[1].id }, window)
+  check('AddSectionBelow inserts below the named section', #window.sections, before + 1)
+  check('and places the new section directly below it', window.sections[2].id, newSection.id)
+  check('a created section carries no category binding', #newSection.categories, 0)
+  check('and no item binding', #newSection.items, 0)
+
+  local backpack = windowIn(pipeline.Model(), 'Backpack')
+  check('a zero-binding section claims nothing', countSection(backpack, 'New Section'), 0)
+  check('and shows as a placeholder header while it holds nothing', sectionIn(backpack, 'New Section') ~= nil, true)
+  local catchall = countSection(backpack, 'Everything else')
+  check('the catch-all keeps every unmatched item', catchall, 3)
+
+  -- Items-only is a first-class state: the editor saves it, the direct-item path claims the item,
+  -- ahead of the phase-B catch-all.
+  table.insert(window.sections, { id = 's_items_only', name = 'Bound items', categories = {}, items = { 1002 }, collapsed = false, priority = 0 })
+  pipeline.Refresh('items-only')
+  local models = pipeline.Model()
+  backpack = windowIn(models, 'Backpack')
+  check('an items-only section draws its bound item', countSection(backpack, 'Bound items'), 1)
+  check('the direct-item path claims it before the catch-all', placeIn(models, 1002), 'Backpack/Bound items')
+  check('and the catch-all loses it', countSection(backpack, 'Everything else'), catchall - 1)
+
+  table.remove(window.sections)
+  table.remove(window.sections)
+  pipeline.Refresh('section-cleanup')
+
+  local quests = windowIn(db.Windows(), 'Quests')
+  local beforeQ = #quests.sections
+  local appended = editModals.AddSectionToWindow(quests)
+  check('AddSectionToWindow appends to the window', #quests.sections, beforeQ + 1)
+  check('the appended section sits last', quests.sections[beforeQ + 1].id, appended.id)
+  check('and carries no bindings either', #appended.categories, 0)
+  table.remove(quests.sections)
+  pipeline.Refresh('section-cleanup-2')
+end
+
+testSectionCreation()
+
+--- Issue #105 inside an equipment window: an unbound created section survives the per-set
+--- expansion as a visible placeholder instead of vanishing — the bogus 'Unmatched Items' binding
+--- used to be what kept it alive (#104 made the expansion drop unbound sections).
+local function testEquipmentPlaceholder()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+  local editModals = addon.modules['EditModals']
+
+  local eqWindow
+  for _, w in ipairs(db.Windows()) do
+    if w.id == 'w11' then eqWindow = w break end
+  end
+  local newSection = editModals.AddSectionToWindow(eqWindow)
+  pipeline.Refresh('equipment-placeholder')
+  local equipment = windowIn(pipeline.Model(), 'Equipment')
+  check('an unbound section survives the equipment expansion', sectionIn(equipment, 'New Section') ~= nil, true)
+  check('and draws nothing until bound', countSection(equipment, 'New Section'), 0)
+  table.remove(eqWindow.sections)
+  pipeline.Refresh('equipment-placeholder-cleanup')
+end
+
+testEquipmentPlaceholder()
+
+--- Issue #105: a profile written before the __catchall → 'Unmatched Items' rename keeps the
+--- legacy category and its bindings unless migrated; the legacy name claims unmatched items in
+--- phase A (the legacy category sorts last and its none-rule matches), ahead of a direct-item
+--- section in a later window. Migration [11] renames the category and every binding.
+local function testCatchallMigration()
+  local db = addon.modules['DB']
+  local pipeline = addon.modules['Pipeline']
+  local harvest = addon.modules['Harvest']
+
+  local saved = BagsOfSortingDB
+  BagsOfSortingDB = {
+    version = 10,
+    profiles = {
+      Default = {
+        categories = {
+          ['__catchall'] = { kind = 'rules', enabled = true,
+            rules = { op = 'all', children = { { field = 'none', cmp = '=', value = true } } } },
+        },
+        windows = {
+          { id = 'w1', name = 'Backpack', kind = 'backpack', sections = {
+            { id = 's_legacy', name = 'Other', categories = { '__catchall' } },
+          } },
+          { id = 'w5', name = 'Tradeskills', kind = 'backpack', sections = {
+            { id = 's_misc', name = 'Misc', categories = {}, items = { 1002 } },
+          } },
+        },
+      },
+    },
+  }
+  db.Initialize()
+  harvest.Invalidate()
+  pipeline.Refresh('catchall-migration')
+
+  local categories = db.Categories()
+  check('the legacy category key is renamed', categories['__catchall'], nil)
+  check('and the section binding follows it', db.Windows()[1].sections[1].categories[1], 'Unmatched Items')
+  check('the unmatched item reaches the direct-item section', placeIn(pipeline.Model(), 1002), 'Tradeskills/Misc')
+
+  BagsOfSortingDB = saved
+  db.Initialize()
+  harvest.Invalidate()
+  pipeline.Refresh('catchall-migration-cleanup')
+end
+
+testCatchallMigration()
 
 --- Safety valve: when Unmatched Items is bound to no section, unmatched items still land in
 --- the last backpack section instead of vanishing off the windows entirely.

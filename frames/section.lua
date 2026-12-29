@@ -330,9 +330,11 @@ function OpenSectionEditModal(model, windowConfig)
   editModals.OpenSectionEdit(model, windowConfig)
 end
 
--- Add a new section below the current one
+-- Add a new section below the current one, then open its editor: the section is an unbound
+-- placeholder (hidden until it holds items), so adding it opens the editor to bind it (#105).
 function AddSectionBelow(model, windowConfig)
-  editModals.AddSectionBelow(model, windowConfig)
+  local newSection = editModals.AddSectionBelow(model, windowConfig)
+  OpenSectionEditModal(newSection, windowConfig)
 end
 
 return sectionFrames

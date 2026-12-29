@@ -59,6 +59,11 @@ BagsOfSortingDB = {
                                       -- (FR-11b). Resolved at classify time from names, so renaming
                                       -- a category out of the prefix moves it out of the section.
         { id="s4", categories={"Unmatched Items"},    collapsed=true },
+        { id="s5", categories={},          items={12345}, collapsed=false },
+                                      -- items-only: direct item IDs bound to the section
+                                      -- (docs/09 §Screen 4), claimed by the pipeline's direct-item
+                                      -- path. A section may bind neither: creation makes an unbound
+                                      -- placeholder (issue #105).
       },
     },
   },

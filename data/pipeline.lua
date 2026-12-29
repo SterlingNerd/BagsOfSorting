@@ -136,9 +136,12 @@ end
 --- Phase 4: category -> section -> window, applying the duplicate policy (FR-15).
 --- An item is drawn once unless its owning category opted into duplication.
 ---@param placements table<string, BoSItem[]>
+---@param items BoSItem[]? The harvested records classify placed. The direct-item path must mark
+---these same records in placedByNonDuplicate — a fresh harvest.Items() call rebuilds the records,
+---and the phase-B catch-all would then draw a bound item a second time (issue #105).
 ---@return BoSWindowModel[] models
 ---@return table<string, boolean> visible
-function pipeline.Assign(placements)
+function pipeline.Assign(placements, items)
   -- Issue #33 / FR-50: search dims non-matches instead of hiding them (Blizzard's own UI does the
   -- same: every item stays placed, non-matches just go dim). classify already ran over every item;
   -- placements pass through untouched so the grid stays compact and no item vanishes.
@@ -246,7 +249,10 @@ function pipeline.Assign(placements)
               custom[#custom + 1] = binding
             end
           end
-          if #custom > 0 or (sc.items and #sc.items > 0) then
+          -- An unbound saved section survives as a placeholder (issue #105): creation makes one,
+          -- and it must stay in the window until it is bound.
+          local placeholder = not next(sc.categories or {}) and not (sc.items and #sc.items > 0)
+          if #custom > 0 or (sc.items and #sc.items > 0) or placeholder then
             expanded[#expanded + 1] = {
               id = sc.id, name = sc.name,
               categories = custom, items = sc.items,
@@ -291,6 +297,10 @@ function pipeline.Assign(placements)
           end
           local itemIDSet = {}
           for _, id in ipairs(sectionConfig.items or {}) do itemIDSet[id] = true end
+          -- A section with no bindings at all is a creation placeholder (issue #105): show it as an
+          -- empty header until bound. Bindings that merely resolve to empty (a wildcard with no
+          -- live categories) are not placeholders — #57 hides those.
+          local placeholder = not next(sectionConfig.categories or {}) and not (sectionConfig.items and #sectionConfig.items > 0)
           local section = { id = sectionConfig.id, name = sectionConfig.name, categories = includes, excludes = excludes, items = {}, itemIDSet = itemIDSet, collapsed = sectionConfig.collapsed or false, priority = sectionConfig.priority or 0, duplicate = sectionConfig.duplicate }
           window.sections[#window.sections + 1] = section
           allSections[#allSections + 1] = {
@@ -302,6 +312,7 @@ function pipeline.Assign(placements)
             priority = section.priority,
             windowOrder = #models,
             sectionIndex = sectionOrder,
+            placeholder = placeholder,
           }
         end
       end
@@ -384,7 +395,7 @@ function pipeline.Assign(placements)
       end
       -- Direct item bindings: item IDs bound straight to the section, not via a category.
       if next(section.itemIDSet) then
-        for _, item in ipairs(harvest.Items()) do
+        for _, item in ipairs(items or harvest.Items()) do
           if (item.containerKind == 'bank') == entry.isBank
             and not placedByNonDuplicate[item]
             and section.itemIDSet[item.itemID] then
@@ -434,9 +445,9 @@ function pipeline.Assign(placements)
     return false
   end
 
-  local function routeUnmatchedTo(fallback, items, wantBank)
+  local function routeUnmatchedTo(fallback, candidates, wantBank)
     if not fallback then return end
-    for _, item in ipairs(items) do
+    for _, item in ipairs(candidates) do
       if (item.containerKind == 'bank') == wantBank and not placedByNonDuplicate[item] then
         placedByNonDuplicate[item] = true
         fallback.items[#fallback.items + 1] = item
@@ -462,11 +473,13 @@ function pipeline.Assign(placements)
       local cat = db.Categories()[categoryName]
       if cat and cat._showEmpty then hasEmptyCategory = true break end
     end
+    -- An unbound section is a creation placeholder (issue #105): it draws nothing, so show it as
+    -- an empty header until bound — otherwise adding a section appears to do nothing.
     local showSection
     if entry.isEquipmentWindow then
-      showSection = #section.items > 0
+      showSection = #section.items > 0 or entry.placeholder
     else
-      showSection = #section.items > 0 or free > 0 or hasEmptyCategory or db.Settings().display.showEmptySections
+      showSection = #section.items > 0 or entry.placeholder or free > 0 or hasEmptyCategory or db.Settings().display.showEmptySections
     end
     if not showSection then
       section._hide = true
@@ -562,7 +575,7 @@ function pipeline.Finish(ctx, items)
   local placements = classify.Run(items, db.Categories(), sectionConsumesOwnership())
   context.MarkPhase(ctx, 'classify')
   addon:GetModule('Equipment').DistributeMultiSetItems()
-  local models, shown = pipeline.Assign(placements)
+  local models, shown = pipeline.Assign(placements, items)
   context.MarkPhase(ctx, 'assign')
   local itemSort = db.Settings().sorting.item
   local merge = db.Settings().stacking.showStacks ~= 'always'

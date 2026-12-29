@@ -20,28 +20,26 @@ Matching is case-insensitive while typing; bindings are stored canonically (real
 ## Screen 4 — Section editor (revised)
 
 ```
-┌ Section: Consumables ───────────────────────────── ⌫ ┐
-│ name  [ Consumables                              ]  │
-│                                                      │
-│ bindings                                             │
-│ ┌ Consumables ● ┌ !Consumables.Potions ✕ ┌ …        │  ← pills: green = include, red = exclude
-│ │               │                        │          │    right-click pill: Include / Exclude / Remove
-│ └───────────────┴────────────────────────┘          │
-│ ┌ tr…                                           ┐   │   ← textbox: type a binding, Enter or comma commits
-│ │ consumables.f…                                │   │    invalid token: red edge + reason, Save blocked
-│ └───────────────────────────────────────────────┘   │
-│                                                      │
-│ ┌────────────────────────────────────────────────┐ │
-│ │ Categories (drag here)                         │ │
-│ │ ▸ Armor                                        │ │    bound categories tinted; click or drag adds
-│ │ ▸ Consumables.Food   ●                         │ │    an include pill.
-│ │ ▸ Consumables.Potions                          │ │
-│ │ ▸ …                                            │ │
-│ └────────────────────────────────────────────────┘ │
-│                                                      │
-│ ☐ allow duplicates   ☐ collapse by default    ☐ hidden │
-│                  [ Cancel ] [ Save ]                 │
-└──────────────────────────────────────────────────────┘
+┌ Edit Section: Consumables ─────────────────────── ⌫ ┐
+│ Section Name: [ Consumables                      ]  │
+│ Priority: 0                                         │
+│ ▁▁▁▁▁●▁▁▁▁▁▁  (-5 … +5)                             │
+│ ☐ Allow duplicates                                  │
+│                                                     │
+│ Add binding or item ID (Enter to commit)            │
+│ [ consumables.*                              ]      │  ← invalid input tints red
+│                                                     │
+│ Bound items / categories                            │
+│ [Consumables] [!Consumables.Potions] [12345]        │  ← green/red/blue chips,
+│                                                     │    right-click chip: Remove
+│                                                     │
+│ Search categories      ┌ Categories ─────────────┐  │
+│ [ armor…            ]  │ ▸ Armor                 │  │  bound categories hidden;
+│                        │ ▸ Consumables.Food      │  │  click → add textbox
+│                        └─────────────────────────┘  │
+│                                                     │
+│ [ Delete ]              [ Cancel ] [ Save ]         │
+└─────────────────────────────────────────────────────┘
 ```
 
 **Add textbox.** Type a category binding (`Consumables`, `Consumables.*`,
@@ -64,6 +62,9 @@ textbox.
 `sectionConfig.items` (direct item IDs), validated, and written back;
 `db.NotifyModelChanged()` + `pipeline.Refresh('section-edit')`. Cancel discards everything.
 Name/priority/delete behave as before. Priority slider spans the full left-column width.
+A section may save with zero bindings: section creation makes an unbound placeholder (issue #105),
+it draws nothing until bound — and shows as an empty header so the add is visible — and Save does
+not force a binding.
 
 ## Behavior (classify / assign)
 
@@ -71,6 +72,8 @@ Name/priority/delete behave as before. Priority slider spans the full left-colum
 deduped; a `*`/`.` trailing binding expands to the prefix group).
 
 - Phase A claims items for include categories that are not in the exclude set.
+- Phase A also runs the direct-item path: a bound item ID is claimed for its section ahead of the
+  phase-B catch-all, so an items-only section holds its item even when the item matches no category.
 - Phase B (`Unmatched Items`) counts only when `Unmatched Items` is included and not excluded.
 - Specialty-bag free slots (`sectionFreeSlots`) are counted from the effective set only, so an
   excluded tradeskill category does not add its bag family to the section.

@@ -283,13 +283,8 @@ function ShowItemMenu(anchorFrame, item)
       disabled = true,
     },
     { text = ' ', isTitle = true, notCheckable = true },
-    -- Placeholder entries for future functionality
-    {
-      text = 'Move to section…',
-      value = 'move_section',
-      notCheckable = true,
-      disabled = true,  -- TODO: implement
-    },
+    -- Placeholder entries for future functionality. "Move to section…" was removed (#105): the
+    -- direct item-bind path is the section editor's add textbox (docs/09 §Screen 4).
     {
       text = 'Ignore this item',
       value = 'ignore_item',
